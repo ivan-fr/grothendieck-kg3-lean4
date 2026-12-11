@@ -1,9 +1,10 @@
+import GrothKG3.Basic
+
 /-!
   GrothKG3/LowerVectors.lean
   All 91 Alice + 321 Bob = 412 exact rational Pythagorean unit vectors on S^2,
   with pure-kernel verification of x^2 + y^2 + z^2 = d^2 (d > 0) and coordinate enclosures.
 -/
-import GrothKG3.Basic
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 800000

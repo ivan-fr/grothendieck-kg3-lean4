@@ -1,8 +1,9 @@
+import GrothKG3.LowerVectors
+
 /-!
   GrothKG3/LowerShard1.lean
   Rows 13..25 of the 91x321 integer Bell matrix M, certified in the pure Lean 4 kernel.
 -/
-import GrothKG3.LowerVectors
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000

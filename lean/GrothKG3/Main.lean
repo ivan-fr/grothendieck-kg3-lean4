@@ -1,11 +1,12 @@
+import GrothKG3.LowerBound
+import GrothKG3.UpperBound
+
 /-!
   GrothKG3/Main.lean
   Master two-sided sandwich theorem for the order-3 real Grothendieck constant K_G(3):
     1.438842579 <= K_G(3) <= 1.447581355
     0.6908074   <= v_c^{Werner} <= 0.6950031
 -/
-import GrothKG3.LowerBound
-import GrothKG3.UpperBound
 
 namespace GrothKG3
 

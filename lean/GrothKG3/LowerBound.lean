@@ -1,10 +1,3 @@
-/-!
-  GrothKG3/LowerBound.lean
-  Pure-kernel Lean 4.36.0 certification of the world-record lower bound:
-    K_G(3) >= 1438842579 / 1000000000  (1.438842579)
-  from the 91x321 integer Bell matrix M (with L_1(M) = 229,997,168) and all
-  91 Alice + 321 Bob = 412 exact rational Pythagorean unit vectors on S^2.
--/
 import GrothKG3.LowerShard0
 import GrothKG3.LowerShard1
 import GrothKG3.LowerShard2
@@ -12,6 +5,14 @@ import GrothKG3.LowerShard3
 import GrothKG3.LowerShard4
 import GrothKG3.LowerShard5
 import GrothKG3.LowerShard6
+
+/-!
+  GrothKG3/LowerBound.lean
+  Pure-kernel Lean 4.36.0 certification of the world-record lower bound:
+    K_G(3) >= 1438842579 / 1000000000  (1.438842579)
+  from the 91x321 integer Bell matrix M (with L_1(M) = 229,997,168) and all
+  91 Alice + 321 Bob = 412 exact rational Pythagorean unit vectors on S^2.
+-/
 
 set_option maxRecDepth 8192
 set_option maxHeartbeats 800000

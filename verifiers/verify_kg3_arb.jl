@@ -15,11 +15,14 @@ Performs zero search and zero optimization. Independently cross-verifies:
      classical witness a*, and exact Rational{BigInt} + 256-bit FLINT-Arb
      lower bound K_G(3) >= 1.438842579.
   3. Full ico_2x7_m981 polyhedron geometry (m = 981, 3,920 facets, 5,880 edges),
-     exact 60-element I_h invariance, solid angle = 4*pi, supporting-plane
-     convexity, Stokes+Jensen mean radius rbar, Minkowski mean-width hbar,
-     exact-volume third-moment variance bound, K = 8,024 exact rational atoms,
-     exact I_h-invariant PSD-splitting residual absorption, and Radial-Voronoi
-     CRA upper bound K_G(3) <= 1.447581355 in 256-bit FLINT-Arb ball arithmetic.
+     exact 60-element I_h orthogonality & invariance, solid angle = 4*pi, exhaustive
+     strict upper-endpoint supporting-plane convexity (sup(n_F . v - d_F) < 0 across
+     all 40 I_h facet orbits x 1,959 non-incident vertices transferred to all 3,920
+     facets with ZERO Float64 prefiltering), Stokes+Jensen mean radius rbar, Minkowski
+     mean-width hbar, exact-volume third-moment variance bound, K = 8,024 exact rational
+     atoms, exact I_h-invariant PSD-splitting residual absorption (with explicit
+     res_frob_hi vs r_frob_hi non-regression self-test), and Radial-Voronoi CRA upper
+     bound K_G(3) <= 1.447581355 in 256-bit FLINT-Arb ball arithmetic.
 =#
 
 using Arblib
@@ -39,6 +42,7 @@ const ARB_HALF = ARB_ONE / ARB_TWO
 @inline arb_mid_f64(x::Arb) = Float64(x)
 @inline arb_from_arf(a::Arf) = Arb(a; prec=PREC)
 @inline arb_from_interval(a::Arf, b::Arf) = Arb((a, b); prec=PREC)
+@inline arb_abs_hi(x::Arb)::Arf = max(arb_hi(-x), arb_hi(x))
 @inline arb_abs_max_f64(x::Arb) = max(abs(Float64(arb_lo(x))), abs(Float64(arb_hi(x))))
 
 function verify_sha256sums(data_dir::String)
@@ -99,6 +103,12 @@ const Mat3Arb = NTuple{3,NTuple{3,Arb}}
     a[1]*b[2] - a[2]*b[1],
 )
 @inline norm3_a(a::Vec3Arb) = sqrt(dot3_a(a, a))
+@inline function norm3_hi_a(v::Vec3Arb)::Arf
+    a1 = arb_from_arf(arb_abs_hi(v[1]))
+    a2 = arb_from_arf(arb_abs_hi(v[2]))
+    a3 = arb_from_arf(arb_abs_hi(v[3]))
+    return arb_hi(sqrt(a1*a1 + a2*a2 + a3*a3))
+end
 @inline function normalize3_a(a::Vec3Arb)::Vec3Arb
     n = norm3_a(a)
     (a[1]/n, a[2]/n, a[3]/n)
@@ -417,6 +427,65 @@ function verify_lower_bound(data_dir::String)
     println("        v_c^Wer <= = $(Float64(arb_hi(vc_hi_arb))) <= 0.6950031")
 end
 
+@inline function sort3(a::Int, b::Int, c::Int)::NTuple{3,Int}
+    if a > b; a, b = b, a; end
+    if b > c; b, c = c, b; end
+    if a > b; a, b = b, a; end
+    return (a, b, c)
+end
+
+@inline function map_vertex_ih(pf_g, u::Int, s_sign::Int, m::Int)::Int
+    w = pf_g[u]
+    return s_sign > 0 ? w : (w <= m ? w + m : w - m)
+end
+
+function compute_effective_residual_upper(
+    res_frob_hi::Arf,
+    kg_krivine_hi::Arf,
+    d_plus_hi::Arf,
+    d_minus_hi::Arf,
+    r_frob_hi::Arf,
+)
+    arf_zero = Arf(0; prec=PREC)
+    (res_frob_hi >= arf_zero && d_plus_hi >= arf_zero && d_minus_hi >= arf_zero && r_frob_hi >= arf_zero) ||
+        error("Negative residual quantity")
+    kg_krivine_hi >= Arf(1; prec=PREC) || error("Invalid K_G upper bound")
+    res_psd_hi = arb_hi(
+        arb_from_arf(kg_krivine_hi) * (arb_from_arf(d_plus_hi) + arb_from_arf(d_minus_hi)) +
+        arb_from_arf(r_frob_hi)
+    )
+    res_psd_hi >= r_frob_hi || error("PSD residual bound cannot be smaller than ||R||_F")
+    res_eff_hi = min(res_frob_hi, res_psd_hi)
+    (res_eff_hi <= res_frob_hi && res_eff_hi <= res_psd_hi) || error("Residual min selection invariant failed")
+    return res_psd_hi, res_eff_hi
+end
+
+function run_residual_selection_self_test()
+    kg = arb_hi(Arb("1.782214"; prec=PREC))
+    # Case A: PSD bound improves over initial ||E||_F, strictly dominates ||R||_F via K_G*(d_+ + d_-)
+    psd_a, eff_a = compute_effective_residual_upper(
+        arb_hi(Arb("3.9e-3"; prec=PREC)),
+        kg,
+        arb_hi(Arb("7e-5"; prec=PREC)),
+        arb_hi(Arb("7e-5"; prec=PREC)),
+        arb_hi(Arb("4.5e-12"; prec=PREC)),
+    )
+    (eff_a == psd_a && eff_a > arb_lo(Arb("2e-4"; prec=PREC)) && eff_a < arb_hi(Arb("3.9e-3"; prec=PREC))) ||
+        error("Residual self-test Case A failed")
+    # Case B: Initial ||E||_F is smaller than PSD bound; must return res_frob_hi, NEVER r_frob_hi
+    frob_b = arb_hi(Arb("1e-5"; prec=PREC))
+    psd_b, eff_b = compute_effective_residual_upper(
+        frob_b,
+        kg,
+        arb_hi(Arb("7e-5"; prec=PREC)),
+        arb_hi(Arb("7e-5"; prec=PREC)),
+        arb_hi(Arb("4.5e-12"; prec=PREC)),
+    )
+    (eff_b == frob_b && eff_b < psd_b && eff_b > arb_hi(Arb("4.5e-12"; prec=PREC))) ||
+        error("Residual self-test Case B failed")
+    println("[SELF-TEST] Residual selection non-regression (res_frob_hi vs r_frob_hi): PASS")
+end
+
 function verify_upper_bound(data_dir::String)
     t0 = time()
     atoms_path = joinpath(data_dir, "kg3_upper_m981_69200_atoms.txt.gz")
@@ -427,11 +496,29 @@ function verify_upper_bound(data_dir::String)
     m = length(canon_f)
     (m == 981 && length(facets) == 3920) || error("Unexpected polyhedron size")
 
+    arf_zero = Arf(0; prec=PREC)
+    v_max_hi = arf_zero
     for i in 1:m
         n2 = dot3_a(canon_a[i], canon_a[i])
         (arb_lo(n2) <= Arf(1; prec=PREC) <= arb_hi(n2) && Float64(arb_hi(n2) - arb_lo(n2)) < 1e-60) ||
             error("Vertex $i norm check failed")
+        v_max_hi = max(v_max_hi, arb_hi(sqrt(n2)))
     end
+
+    # Certify orthogonality ||G_g^T G_g - I_3||_F <= eps_R_hi for all 60 rotations G_g in I
+    eps_R_hi = arf_zero
+    for g in 1:60
+        Ga = group_a[g]
+        err_sq = ARB_ZERO
+        for r_idx in 1:3, c_idx in 1:3
+            gtg = Ga[1][r_idx]*Ga[1][c_idx] + Ga[2][r_idx]*Ga[2][c_idx] + Ga[3][r_idx]*Ga[3][c_idx]
+            diff = gtg - (r_idx == c_idx ? ARB_ONE : ARB_ZERO)
+            ad = arb_from_arf(arb_abs_hi(diff))
+            err_sq += ad * ad
+        end
+        eps_R_hi = max(eps_R_hi, arb_hi(sqrt(err_sq)))
+    end
+    Float64(eps_R_hi) < 1e-55 || error("Group orthogonality error too large: $(Float64(eps_R_hi))")
 
     # Signed permutation action of I on 981 canonical antipodal pairs
     verts_mat = Matrix{Float64}(undef, m, 3)
@@ -457,20 +544,25 @@ function verify_upper_bound(data_dir::String)
             perm[g, i] = bj
             signs[g, i] = bs
         end
+        length(Set(@view perm[g, :])) == m || error("Permutation g=$g not bijective on $m antipodal pairs")
     end
 
     # 256-bit Arb verification of I_h invariance across all 60 x 981 pairs
+    eps_V_hi = arf_zero
     for g in 1:60
         Ga = group_a[g]
         for i in 1:m
             img = mat3_vec_a(Ga, canon_a[i])
             j = perm[g, i]
             exp_v = signs[g, i] > 0 ? canon_a[j] : neg3_a(canon_a[j])
+            diff_v = sub3_a(img, exp_v)
             for c in 1:3
-                arb_abs_max_f64(img[c] - exp_v[c]) < 1e-55 || error("I_h symmetry failed at g=$g i=$i c=$c")
+                arb_abs_max_f64(diff_v[c]) < 1e-55 || error("I_h symmetry failed at g=$g i=$i c=$c")
             end
+            eps_V_hi = max(eps_V_hi, norm3_hi_a(diff_v))
         end
     end
+    Float64(eps_V_hi) < 2e-55 || error("Vertex invariance norm error too large: $(Float64(eps_V_hi))")
     println("[UPPER 1/5] Built & verified ico_2x7_m981 (m=$m, facets=$(length(facets))) in 256-bit Arb ($(round(time()-t0; digits=2))s)")
 
     # 2. Polyhedron topology, solid angle = 4*pi, convexity, eta, hbar, rbar, Var(r), sigma
@@ -489,6 +581,7 @@ function verify_upper_bound(data_dir::String)
 
     normals_a = Vector{Vec3Arb}(undef, length(facets))
     d_a_list = Vector{Arb}(undef, length(facets))
+    n_max_hi = arf_zero
     total_omega = ARB_ZERO
     rbar_sum = ARB_ZERO
     det_sum = ARB_ZERO
@@ -498,8 +591,13 @@ function verify_upper_bound(data_dir::String)
     for (fi, (a, b, c)) in enumerate(facets)
         va, vb, vc = full_a[a], full_a[b], full_a[c]
         n = normalize3_a(cross3_a(sub3_a(vb, va), sub3_a(vc, va)))
+        n_max_hi = max(n_max_hi, arb_hi(norm3_a(n)))
+        # Exact algebraic identity <n_F, va> = <n_F, vb> = <n_F, vc> = d_F for the 3 incident vertices;
+        # verify the three ball enclosures overlap and take their hull d_a conservatively.
         da, db, dc = dot3_a(n, va), dot3_a(n, vb), dot3_a(n, vc)
-        (arb_lo(da) > 0 && arb_lo(db) > 0 && arb_lo(dc) > 0) || error("Facet $fi not outward")
+        (arb_lo(da) > arf_zero && arb_lo(db) > arf_zero && arb_lo(dc) > arf_zero) || error("Facet $fi not outward")
+        max(arb_lo(da), arb_lo(db), arb_lo(dc)) <= min(arb_hi(da), arb_hi(db), arb_hi(dc)) ||
+            error("Facet $fi support-height enclosures failed to overlap")
         d_lo = min(arb_lo(da), arb_lo(db), arb_lo(dc))
         d_hi = max(arb_hi(da), arb_hi(db), arb_hi(dc))
         d_a = arb_from_interval(d_lo, d_hi)
@@ -534,31 +632,110 @@ function verify_upper_bound(data_dir::String)
     (arb_lo(total_omega) <= arb_hi(four_pi) && arb_hi(total_omega) >= arb_lo(four_pi)) ||
         error("Total solid angle failed to enclose 4*pi")
 
-    # Supporting-plane convexity across all 3,920 x 1,962 pairs
-    full_mat = Matrix{Float64}(undef, 2*m, 3)
-    for i in 1:(2*m)
-        full_mat[i, 1] = full_f[i][1]; full_mat[i, 2] = full_f[i][2]; full_mat[i, 3] = full_f[i][3]
+    # Rigorous supporting-plane convexity across ALL 3,920 x 1,959 non-incident facet-vertex pairs
+    # with ZERO Float64 prefiltering and strict UPPER-endpoint certification (sup(n_F . v - d_F) < 0):
+    #   (a) Partition all 3,920 facets into exact I_h orbits under Q = s * G_g (g in 1:60, s in {+1, -1}).
+    #   (b) Certify ||n_F - s * G_g * n_{F0}||_2 <= eps_n_hi and |d_F - d_{F0}| <= eps_d_hi for all 3,920 facets.
+    #   (c) Exhaustively check ALL (canonical facet rep F0, non-incident vertex v) pairs directly in
+    #       256-bit FLINT-Arb ball arithmetic, requiring STRICT upper endpoint arb_hi(slack) < 0.
+    #   (d) Transfer to all 3,920 facets via the exact algebraic identity with certified perturbation bound.
+    perm_full = Matrix{Int}(undef, 60, 2*m)
+    for g in 1:60
+        for i in 1:m
+            j = perm[g, i]
+            if signs[g, i] > 0
+                perm_full[g, i] = j
+                perm_full[g, i + m] = j + m
+            else
+                perm_full[g, i] = j + m
+                perm_full[g, i + m] = j
+            end
+        end
+        length(Set(@view perm_full[g, :])) == 2*m || error("Full vertex permutation g=$g not bijective")
     end
-    norm_mat = Matrix{Float64}(undef, length(facets), 3)
-    d_lo_f = Vector{Float64}(undef, length(facets))
-    for fi in 1:length(facets)
-        norm_mat[fi, 1] = arb_mid_f64(normals_a[fi][1])
-        norm_mat[fi, 2] = arb_mid_f64(normals_a[fi][2])
-        norm_mat[fi, 3] = arb_mid_f64(normals_a[fi][3])
-        d_lo_f[fi] = Float64(arb_lo(d_a_list[fi]))
+
+    facet_map = Dict{NTuple{3,Int},Int}()
+    for (fi, (a, b, c)) in enumerate(facets)
+        facet_map[sort3(a, b, c)] = fi
     end
-    dots_all = norm_mat * transpose(full_mat)
-    for fi in 1:length(facets)
-        a, b, c = facets[fi]
-        thresh = d_lo_f[fi] - 1e-4
-        for vi in 1:(2*m)
-            (vi == a || vi == b || vi == c) && continue
-            if dots_all[fi, vi] >= thresh
-                slack = dot3_a(normals_a[fi], full_a[vi]) - d_a_list[fi]
-                Float64(arb_lo(slack)) <= 1e-50 || error("Convexity violated at facet $fi vertex $vi")
+    length(facet_map) == length(facets) || error("Duplicate unordered facet triple")
+
+    facet_orbit_src = Vector{Tuple{Int,Int,Int}}(undef, length(facets))
+    covered = falses(length(facets))
+    facet_reps = Int[]
+    for (fi, (a, b, c)) in enumerate(facets)
+        covered[fi] && continue
+        push!(facet_reps, fi)
+        for g in 1:60
+            pf_g = @view perm_full[g, :]
+            for s_sign in (1, -1)
+                ta = map_vertex_ih(pf_g, a, s_sign, m)
+                tb = map_vertex_ih(pf_g, b, s_sign, m)
+                tc = map_vertex_ih(pf_g, c, s_sign, m)
+                key = sort3(ta, tb, tc)
+                haskey(facet_map, key) || error("Polyhedron facets not I_h-invariant at facet $fi g=$g s=$s_sign")
+                fj = facet_map[key]
+                if !covered[fj]
+                    covered[fj] = true
+                    facet_orbit_src[fj] = (fi, g, s_sign)
+                end
             end
         end
     end
+    all(covered) || error("Uncovered facet in I_h orbit partition")
+
+    eps_n_hi = arf_zero
+    eps_d_hi = arf_zero
+    for fi in 1:length(facets)
+        rep_fi, g, s_sign = facet_orbit_src[fi]
+        a0, b0, c0 = facets[rep_fi]
+        pf_g = @view perm_full[g, :]
+        expected_key = sort3(
+            map_vertex_ih(pf_g, a0, s_sign, m),
+            map_vertex_ih(pf_g, b0, s_sign, m),
+            map_vertex_ih(pf_g, c0, s_sign, m),
+        )
+        sort3(facets[fi]...) == expected_key || error("Facet orbit vertex-set mismatch at facet $fi")
+        rot_n = mat3_vec_a(group_a[g], normals_a[rep_fi])
+        if s_sign < 0
+            rot_n = neg3_a(rot_n)
+        end
+        eps_n_hi = max(eps_n_hi, norm3_hi_a(sub3_a(normals_a[fi], rot_n)))
+        d_diff = d_a_list[fi] - d_a_list[rep_fi]
+        eps_d_hi = max(eps_d_hi, arb_abs_hi(d_diff))
+    end
+    (Float64(eps_n_hi) < 1e-45 && Float64(eps_d_hi) < 1e-45) ||
+        error("Facet I_h transfer error too large: eps_n=$(Float64(eps_n_hi)) eps_d=$(Float64(eps_d_hi))")
+
+    max_rep_slack_hi = Arf(-1e9; prec=PREC)
+    checked_pairs = 0
+    for rep_fi in facet_reps
+        a0, b0, c0 = facets[rep_fi]
+        n0 = normals_a[rep_fi]
+        d0 = d_a_list[rep_fi]
+        for vi in 1:(2*m)
+            (vi == a0 || vi == b0 || vi == c0) && continue  # Exact algebraic identity <n_F, v> == d_F
+            slack = dot3_a(n0, full_a[vi]) - d0
+            sh = arb_hi(slack)
+            sh < arf_zero || error("Strict upper-endpoint convexity failed at rep facet $rep_fi vertex $vi: hi=$(Float64(sh))")
+            if sh > max_rep_slack_hi
+                max_rep_slack_hi = sh
+            end
+            checked_pairs += 1
+        end
+    end
+    checked_pairs == length(facet_reps) * (2*m - 3) || error("Unexpected checked_pairs count")
+
+    transfer_err_a = (
+        arb_from_arf(eps_n_hi) * arb_from_arf(v_max_hi) +
+        arb_from_arf(n_max_hi) * sqrt(ARB_ONE + arb_from_arf(eps_R_hi)) * arb_from_arf(eps_V_hi) +
+        arb_from_arf(eps_R_hi) * arb_from_arf(n_max_hi) * arb_from_arf(v_max_hi) +
+        arb_from_arf(eps_d_hi)
+    )
+    transfer_err_hi = arb_hi(transfer_err_a)
+    global_max_slack_hi = arb_hi(arb_from_arf(max_rep_slack_hi) + transfer_err_a)
+    global_max_slack_hi < arf_zero ||
+        error("Global supporting-plane convexity failed across all 3,920 facets: hi=$(Float64(global_max_slack_hi))")
 
     eta_lo = minimum(arb_lo(d) for d in d_a_list)
 
@@ -600,7 +777,7 @@ function verify_upper_bound(data_dir::String)
     sigma_ub = arb_hi(sqrt(arb_from_arf(var_r_ub) * arb_from_arf(one_minus_h2_hi)))
     kg_krivine_hi = arb_hi(pi_a / (ARB_TWO * log(ARB_ONE + sqrt(ARB_TWO))))
 
-    println("[UPPER 2/5] Geometry certified ($(round(time()-t1; digits=2))s): eta>=$(Float64(eta_lo)), rbar>=$(Float64(rbar_lo)), hbar>=$(Float64(hbar_lo)), sigma<=$(Float64(sigma_ub))")
+    println("[UPPER 2/5] Geometry certified ($(round(time()-t1; digits=2))s): facet_orbits=$(length(facet_reps)), max_slack_hi=$(Float64(global_max_slack_hi)) < 0 (transfer_err<=$(Float64(transfer_err_hi))), eta>=$(Float64(eta_lo)), rbar>=$(Float64(rbar_lo)), hbar>=$(Float64(hbar_lo)), sigma<=$(Float64(sigma_ub))")
 
     # 3. Exact I_h symmetric orbit space (d_orb = 8,242)
     t2 = time()
@@ -821,11 +998,12 @@ function verify_upper_bound(data_dir::String)
     end
     r_frob_hi = arb_hi(sqrt(r_sq_a))
 
-    res_psd_hi = arb_hi(
-        arb_from_arf(kg_krivine_hi) * (arb_from_arf(d_plus_hi) + arb_from_arf(d_minus_hi)) +
-        arb_from_arf(r_frob_hi)
+    res_psd_hi, res_eff_hi = compute_effective_residual_upper(
+        res_frob_hi, kg_krivine_hi, d_plus_hi, d_minus_hi, r_frob_hi
     )
-    res_eff_hi = min(res_frob_hi, res_psd_hi)
+    # Explicit sanity check: effective residual uses initial ||E||_F vs PSD bound, never ||R||_F alone
+    (res_eff_hi == res_psd_hi && res_eff_hi > r_frob_hi && res_eff_hi < res_frob_hi) ||
+        error("Effective residual selection sanity check failed")
 
     v1_lo = arb_lo(v_star_a / (ARB_ONE + arb_from_arf(res_eff_hi)))
     vc_lin_lo = arb_lo(arb_from_arf(v1_lo) * arb_from_arf(eta_lo) * arb_from_arf(hbar_lo))
@@ -851,6 +1029,7 @@ end
 
 function main()
     data_dir = length(ARGS) >= 1 ? ARGS[1] : "data"
+    run_residual_selection_self_test()
     verify_sha256sums(data_dir)
     verify_lower_bound(data_dir)
     verify_upper_bound(data_dir)

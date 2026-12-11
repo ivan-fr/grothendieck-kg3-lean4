@@ -49,7 +49,7 @@ $$0.6908074 \;\le\; v_c^{\mathrm{Werner}} \;\le\; 0.6950031$$
   - `verify_ibb.c`: Standalone C99 + pthreads verifier exhaustively certifying $L_1(M_{91\times 321}) = 229{,}997{,}168$ via exact $I_h$ symmetry ($60$ rotations, $280$ canonical roots covering all $32{,}768$ top-orbit sign masks) and inductively verified 52-row suffix bounds (`--shard k/16` parallelizable).
   - `verify_kg3_python.py`: Python 3 + 80-digit outward-rounded `mpmath.iv` + exact `Fraction` verifier for `SHA256SUMS`, the lower bound, and the full `ico_2x7_m981` upper bound (`3,920` facets, `8,024` atoms, exact integer-scaled PSD-splitting).
   - `verify_kg3_arb.jl`: Julia 1.11 + 256-bit FLINT-Arb (`Arblib.jl`) independent ball-arithmetic cross-verifier.
-- **`paper/`**: Publication-ready 12-page LaTeX preprint (`main.tex` and compiled `main.pdf`).
+- **`paper/`**: Publication-ready 13-page LaTeX preprint (`main.tex` and compiled `main.pdf`).
 
 ---
 

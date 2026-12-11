@@ -18,8 +18,12 @@ Performs zero search, zero optimization, and zero Frank-Wolfe iterations:
      - Exact rational certification Q_3(M) / 229,997,168 >= 1438842579 / 10^9.
   3. Verifies the ico_2x7_m981 (m = 981, 3,920 facets, K = 8,024 atoms) upper-bound
      witness in 80-digit outward-rounded mpmath.iv interval arithmetic:
-     - Exact 60-element icosahedral group I < SO(3) and I_h-invariance of all 981 vertices.
-     - Closed oriented 2-manifold, solid angle sum enclosing 4*pi, supporting-plane convexity.
+     - Exact 60-element icosahedral group I < SO(3) (with certified orthogonality) and
+       I_h-invariance of all 981 antipodal vertex pairs and 3,920 facets.
+     - Closed oriented 2-manifold, solid angle sum enclosing 4*pi, and exhaustive strict
+       upper-endpoint supporting-plane convexity (sup(n_F . v - d_F) < 0 across all 40
+       I_h facet orbits x 1,959 non-incident vertices, transferred to all 3,920 facets with
+       certified interval perturbation bounds and ZERO float64 prefiltering).
      - Certified inradius eta, Minkowski mean-width hbar, Stokes+Jensen mean radius rbar,
        exact-volume third-moment variance bound Var(r_P), and higher-harmonic bound sigma.
      - Exact integer orbit accumulation of all K = 8,024 I_h-symmetrized local atoms.
@@ -166,6 +170,18 @@ def iv_lo(x):
 
 def iv_hi(x):
     return mp.mpf(x.b)
+
+
+def iv_abs_hi(x):
+    return max(abs(iv_lo(x)), abs(iv_hi(x)))
+
+
+def norm3_hi_iv(v):
+    """Outward-rounded upper bound on ||v||_2 safe even when components enclose 0."""
+    a0 = mp.iv.mpf(iv_abs_hi(v[0]))
+    a1 = mp.iv.mpf(iv_abs_hi(v[1]))
+    a2 = mp.iv.mpf(iv_abs_hi(v[2]))
+    return iv_hi(mp.iv.sqrt(a0 * a0 + a1 * a1 + a2 * a2))
 
 
 def iv_mid_f(x):
@@ -526,9 +542,29 @@ def verify_upper_bound(data_dir, write_summary=False):
 
     # Verify unit norm of every vertex in mpmath.iv
     tol_unit = mp.mpf("1e-70")
+    v_max_hi = mp.mpf(0)
     for i, v in enumerate(canon_iv):
         n2 = dot3_iv(v, v)
         assert iv_lo(n2) <= 1 <= iv_hi(n2) and (iv_hi(n2) - iv_lo(n2)) < tol_unit, f"Vertex {i} norm error"
+        v_max_hi = max(v_max_hi, iv_hi(mp.iv.sqrt(n2)))
+
+    # Certify orthogonality ||G_g^T G_g - I_3||_F <= eps_R_hi for all 60 rotations G_g in I
+    eps_R_hi = mp.mpf(0)
+    for g in range(60):
+        Giv = group_iv[g]
+        err_sq = mp.iv.mpf(0)
+        for r_idx in range(3):
+            for c_idx in range(3):
+                gtg = (
+                    Giv[0][r_idx] * Giv[0][c_idx]
+                    + Giv[1][r_idx] * Giv[1][c_idx]
+                    + Giv[2][r_idx] * Giv[2][c_idx]
+                )
+                diff = gtg - (mp.iv.mpf(1) if r_idx == c_idx else mp.iv.mpf(0))
+                ad = mp.iv.mpf(iv_abs_hi(diff))
+                err_sq += ad * ad
+        eps_R_hi = max(eps_R_hi, iv_hi(mp.iv.sqrt(err_sq)))
+    assert eps_R_hi < mp.mpf("1e-60"), f"Group orthogonality error too large: {eps_R_hi}"
 
     # Compute signed permutation action of I on the 981 canonical antipodal pairs
     perm = [[0] * m for _ in range(60)]
@@ -545,9 +581,11 @@ def verify_upper_bound(data_dir, write_summary=False):
         best_s = np.where(dots[np.arange(m), bj] >= 0.0, 1, -1)
         perm[g] = bj.tolist()
         signs[g] = best_s.tolist()
+        assert len(set(perm[g])) == m, f"Permutation g={g} is not bijective on {m} antipodal pairs"
 
     # Exact 80-digit mpmath.iv verification of I_h invariance across all 60 x 981 pairs!
     tol_sym = mp.mpf("1e-60")
+    eps_V_hi = mp.mpf(0)
     for g in range(60):
         Giv = group_iv[g]
         pg = perm[g]
@@ -557,11 +595,13 @@ def verify_upper_bound(data_dir, write_summary=False):
             j = pg[i]
             s = sg[i]
             exp = canon_iv[j] if s > 0 else (-canon_iv[j][0], -canon_iv[j][1], -canon_iv[j][2])
+            diff_v = sub3_iv(img, exp)
             for c in range(3):
-                diff = img[c] - exp[c]
-                assert max(abs(iv_lo(diff)), abs(iv_hi(diff))) < tol_sym, (
+                assert max(abs(iv_lo(diff_v[c])), abs(iv_hi(diff_v[c]))) < tol_sym, (
                     f"I_h invariance failed at g={g}, i={i}, c={c}"
                 )
+            eps_V_hi = max(eps_V_hi, norm3_hi_iv(diff_v))
+    assert eps_V_hi < tol_sym * 2, f"Vertex invariance norm error too large: {eps_V_hi}"
 
     # Vertex orbits under I
     vertex_orbit = [-1] * m
@@ -590,6 +630,7 @@ def verify_upper_bound(data_dir, write_summary=False):
 
     normals_iv = []
     d_iv_list = []
+    n_max_hi = mp.mpf(0)
     total_omega = mp.iv.mpf(0)
     rbar_sum = mp.iv.mpf(0)
     det_sum = mp.iv.mpf(0)
@@ -599,8 +640,16 @@ def verify_upper_bound(data_dir, write_summary=False):
     for fi, (a, b, c) in enumerate(facets):
         va, vb, vc = full_iv[a], full_iv[b], full_iv[c]
         n = normalize3_iv(cross3_iv(sub3_iv(vb, va), sub3_iv(vc, va)))
+        n_max_hi = max(n_max_hi, iv_hi(norm3_iv(n)))
+        # For the 3 incident vertices (va, vb, vc), <n_F, va> = <n_F, vb> = <n_F, vc> = d_F holds
+        # as an exact algebraic identity because (vb - va) . ((vb - va) x (vc - va)) === 0 and
+        # (vc - va) . ((vb - va) x (vc - va)) === 0. We verify their interval enclosures overlap
+        # and take their convex hull d_iv to conservatively enclose d_F.
         da, db, dc = dot3_iv(n, va), dot3_iv(n, vb), dot3_iv(n, vc)
         assert iv_lo(da) > 0 and iv_lo(db) > 0 and iv_lo(dc) > 0
+        assert max(iv_lo(da), iv_lo(db), iv_lo(dc)) <= min(iv_hi(da), iv_hi(db), iv_hi(dc)), (
+            f"Facet {fi} support-height enclosures failed to overlap"
+        )
         d_iv = mp.iv.mpf([min(iv_lo(da), iv_lo(db), iv_lo(dc)), max(iv_hi(da), iv_hi(db), iv_hi(dc))])
         normals_iv.append(n)
         d_iv_list.append(d_iv)
@@ -634,18 +683,103 @@ def verify_upper_bound(data_dir, write_summary=False):
         "Total solid angle failed to enclose 4*pi"
     )
 
-    # Supporting-plane convexity across all 3,920 x 1,962 pairs (fast float pre-screen + exact iv check)
-    full_np = np.array(full_f, dtype=np.float64)
-    normals_np = np.array([[iv_mid_f(n[0]), iv_mid_f(n[1]), iv_mid_f(n[2])] for n in normals_iv], dtype=np.float64)
-    d_lo_arr = np.array([float(iv_lo(d)) for d in d_iv_list], dtype=np.float64)
-    dots_all = normals_np @ full_np.T
-    close_f, close_v = np.where(dots_all >= d_lo_arr[:, None] - 1e-4)
-    for fi_np, vi_np in zip(close_f.tolist(), close_v.tolist()):
-        a, b, c = facets[fi_np]
-        if vi_np == a or vi_np == b or vi_np == c:
+    # Rigorous supporting-plane convexity across ALL 3,920 x 1,959 non-incident facet-vertex pairs
+    # with ZERO float64 prefiltering and strict UPPER-endpoint certification (sup(n_F . v - d_F) < 0):
+    #   (a) Partition all 3,920 facets into exact I_h orbits under Q = s * G_g (g in 0..59, s in {+1, -1})
+    #       using the bijective vertex permutations perm_full certified above.
+    #   (b) Certify ||n_F - s * G_g * n_{F0}||_2 <= eps_n_hi and |d_F - d_{F0}| <= eps_d_hi for all 3,920 facets.
+    #   (c) Exhaustively check ALL (canonical facet rep F0, non-incident vertex v) pairs directly in
+    #       80-digit outward-rounded mpmath.iv, requiring STRICT upper endpoint iv_hi(slack) < 0.
+    #   (d) Combine max_rep_slack_hi with the exact algebraic transfer error bound for all 3,920 facets:
+    #       <n_F, v> - d_F = (<n_0, v_0> - d_0) + <n_F - Q n_0, v> + <Q n_0, v - Q v_0>
+    #                        + <(G_g^T G_g - I_3) n_0, v_0> + (d_0 - d_F) < 0.
+    perm_full = []
+    for g in range(60):
+        pf = [0] * (2 * m)
+        pg, sg = perm[g], signs[g]
+        for i in range(m):
+            j = pg[i]
+            if sg[i] > 0:
+                pf[i] = j
+                pf[i + m] = j + m
+            else:
+                pf[i] = j + m
+                pf[i + m] = j
+        assert len(set(pf)) == 2 * m, f"Full vertex permutation g={g} is not bijective"
+        perm_full.append(pf)
+
+    facet_map = {tuple(sorted(f)): fi for fi, f in enumerate(facets)}
+    assert len(facet_map) == len(facets), "Duplicate unordered facet triple"
+
+    facet_orbit_src = [None] * len(facets)
+    facet_reps = []
+    for fi, (a, b, c) in enumerate(facets):
+        if facet_orbit_src[fi] is not None:
             continue
-        slack = dot3_iv(normals_iv[fi_np], full_iv[vi_np]) - d_iv_list[fi_np]
-        assert iv_lo(slack) <= mp.mpf("1e-50"), f"Convexity violated at facet {fi_np}, vertex {vi_np}"
+        facet_reps.append(fi)
+        for g in range(60):
+            pf = perm_full[g]
+            for s_sign, shift in ((1, 0), (-1, m)):
+                ta = (pf[a] + shift) % (2 * m)
+                tb = (pf[b] + shift) % (2 * m)
+                tc = (pf[c] + shift) % (2 * m)
+                key = tuple(sorted((ta, tb, tc)))
+                assert key in facet_map, f"Polyhedron facets not I_h-invariant at facet {fi}, g={g}, s={s_sign}"
+                fj = facet_map[key]
+                if facet_orbit_src[fj] is None:
+                    facet_orbit_src[fj] = (fi, g, s_sign)
+
+    assert all(src is not None for src in facet_orbit_src), "Uncovered facet in I_h orbit partition"
+
+    eps_n_hi = mp.mpf(0)
+    eps_d_hi = mp.mpf(0)
+    for fi, (rep_fi, g, s_sign) in enumerate(facet_orbit_src):
+        a0, b0, c0 = facets[rep_fi]
+        pf = perm_full[g]
+        shift = 0 if s_sign > 0 else m
+        assert tuple(sorted(facets[fi])) == tuple(sorted((
+            (pf[a0] + shift) % (2 * m),
+            (pf[b0] + shift) % (2 * m),
+            (pf[c0] + shift) % (2 * m),
+        ))), f"Facet orbit vertex-set mismatch at facet {fi}"
+        rot_n = mat3_vec_iv(group_iv[g], normals_iv[rep_fi])
+        if s_sign < 0:
+            rot_n = (-rot_n[0], -rot_n[1], -rot_n[2])
+        eps_n_hi = max(eps_n_hi, norm3_hi_iv(sub3_iv(normals_iv[fi], rot_n)))
+        d_diff = d_iv_list[fi] - d_iv_list[rep_fi]
+        eps_d_hi = max(eps_d_hi, iv_abs_hi(d_diff))
+    assert eps_n_hi < mp.mpf("1e-50") and eps_d_hi < mp.mpf("1e-50"), (
+        f"Facet I_h transfer error too large: eps_n={eps_n_hi}, eps_d={eps_d_hi}"
+    )
+
+    max_rep_slack_hi = mp.mpf("-1e9")
+    checked_pairs = 0
+    for rep_fi in facet_reps:
+        a0, b0, c0 = facets[rep_fi]
+        n0 = normals_iv[rep_fi]
+        d0 = d_iv_list[rep_fi]
+        for vi in range(2 * m):
+            if vi == a0 or vi == b0 or vi == c0:
+                continue  # Exact algebraic equality <n_F, v> == d_F for the 3 incident vertices
+            slack = dot3_iv(n0, full_iv[vi]) - d0
+            sh = iv_hi(slack)
+            assert sh < 0, f"Strict upper-endpoint convexity failed at rep facet {rep_fi}, vertex {vi}: hi={sh}"
+            if sh > max_rep_slack_hi:
+                max_rep_slack_hi = sh
+            checked_pairs += 1
+    assert checked_pairs == len(facet_reps) * (2 * m - 3)
+
+    transfer_err_iv = (
+        mp.iv.mpf(eps_n_hi) * mp.iv.mpf(v_max_hi)
+        + mp.iv.mpf(n_max_hi) * mp.iv.sqrt(1 + mp.iv.mpf(eps_R_hi)) * mp.iv.mpf(eps_V_hi)
+        + mp.iv.mpf(eps_R_hi) * mp.iv.mpf(n_max_hi) * mp.iv.mpf(v_max_hi)
+        + mp.iv.mpf(eps_d_hi)
+    )
+    transfer_err_hi = iv_hi(transfer_err_iv)
+    global_max_slack_hi = iv_hi(mp.iv.mpf(max_rep_slack_hi) + transfer_err_iv)
+    assert global_max_slack_hi < 0, (
+        f"Global supporting-plane convexity failed across all 3,920 facets: hi={global_max_slack_hi}"
+    )
 
     eta_lo = min(iv_lo(d) for d in d_iv_list)
     eta_hi = min(iv_hi(d) for d in d_iv_list)
@@ -698,6 +832,8 @@ def verify_upper_bound(data_dir, write_summary=False):
 
     print(
         f"[UPPER 2/5] Geometry certified ({time.time() - t1:.2f}s): "
+        f"facet_orbits={len(facet_reps)}, max_slack_hi={mp.nstr(global_max_slack_hi, 10)} < 0 "
+        f"(transfer_err<={mp.nstr(transfer_err_hi, 5)}), "
         f"eta >= {mp.nstr(eta_lo, 15)}, rbar >= {mp.nstr(rbar_lo, 15)}, "
         f"hbar >= {mp.nstr(hbar_lo, 15)}, sigma <= {mp.nstr(sigma_ub, 12)}"
     )
@@ -918,11 +1054,15 @@ def verify_upper_bound(data_dir, write_summary=False):
         r_sq_iv += mp.iv.mpf(weight[r]) * (rem_r * rem_r)
     r_frob_hi = iv_hi(mp.iv.sqrt(r_sq_iv))
 
-    res_psd_hi = iv_hi(
-        mp.iv.mpf(kg_krivine_hi) * (mp.iv.mpf(d_plus_hi) + mp.iv.mpf(d_minus_hi))
-        + mp.iv.mpf(r_frob_hi)
+    res_psd_hi, res_eff_hi = compute_effective_residual_upper(
+        res_frob_hi=res_frob_hi,
+        kg_krivine_hi=kg_krivine_hi,
+        d_plus_hi=d_plus_hi,
+        d_minus_hi=d_minus_hi,
+        r_frob_hi=r_frob_hi,
     )
-    res_eff_hi = min(res_frob_hi, res_psd_hi)
+    # Explicit sanity check: effective residual uses initial ||E||_F vs PSD bound, never ||R||_F alone
+    assert res_eff_hi == res_psd_hi and res_eff_hi > r_frob_hi and res_eff_hi < res_frob_hi
 
     # Final outward-rounded CRA + Radial-Voronoi upper bound on K_G(3)
     v1_lo = iv_lo(v_star_iv / (1 + mp.iv.mpf(res_eff_hi)))
@@ -998,6 +1138,49 @@ def verify_upper_bound(data_dir, write_summary=False):
     return summary
 
 
+def compute_effective_residual_upper(res_frob_hi, kg_krivine_hi, d_plus_hi, d_minus_hi, r_frob_hi):
+    """
+    Rigorous outward-rounded upper bound on ||E||_{L_{m,m}}:
+        min(||E||_F, K_G^{Krivine} * (d_+ + d_-) + ||R||_F).
+    Strictly preserves the distinction between initial residual ||E||_F (res_frob_hi)
+    and post-PSD remainder ||R||_F (r_frob_hi).
+    """
+    assert res_frob_hi >= 0 and d_plus_hi >= 0 and d_minus_hi >= 0 and r_frob_hi >= 0
+    assert kg_krivine_hi >= mp.mpf("1")
+    res_psd_hi = iv_hi(
+        mp.iv.mpf(kg_krivine_hi) * (mp.iv.mpf(d_plus_hi) + mp.iv.mpf(d_minus_hi))
+        + mp.iv.mpf(r_frob_hi)
+    )
+    assert res_psd_hi >= r_frob_hi, "PSD residual bound cannot be smaller than ||R||_F"
+    res_eff_hi = min(res_frob_hi, res_psd_hi)
+    assert res_eff_hi <= res_frob_hi and res_eff_hi <= res_psd_hi
+    return res_psd_hi, res_eff_hi
+
+
+def run_residual_selection_self_test():
+    """Explicit non-regression test guarding against confusing res_frob_hi (||E||_F) with r_frob_hi (||R||_F)."""
+    kg = mp.mpf("1.782214")
+    # Case A: PSD bound improves over initial ||E||_F, but strictly dominates ||R||_F via K_G*(d_+ + d_-)
+    psd_a, eff_a = compute_effective_residual_upper(
+        res_frob_hi=mp.mpf("3.9e-3"),
+        kg_krivine_hi=kg,
+        d_plus_hi=mp.mpf("7e-5"),
+        d_minus_hi=mp.mpf("7e-5"),
+        r_frob_hi=mp.mpf("4.5e-12"),
+    )
+    assert eff_a == psd_a and eff_a > mp.mpf("2e-4") and eff_a < mp.mpf("3.9e-3")
+    # Case B: Initial ||E||_F is smaller than PSD bound; must return res_frob_hi, NEVER r_frob_hi
+    psd_b, eff_b = compute_effective_residual_upper(
+        res_frob_hi=mp.mpf("1e-5"),
+        kg_krivine_hi=kg,
+        d_plus_hi=mp.mpf("7e-5"),
+        d_minus_hi=mp.mpf("7e-5"),
+        r_frob_hi=mp.mpf("4.5e-12"),
+    )
+    assert eff_b == mp.mpf("1e-5") and eff_b < psd_b and eff_b > mp.mpf("4.5e-12")
+    print("[SELF-TEST] Residual selection non-regression (res_frob_hi vs r_frob_hi): PASS")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Standalone read-only verifier for K_G(3) two-sided bounds.")
     parser.add_argument("--data-dir", default="data", help="Directory containing archived witnesses")
@@ -1007,6 +1190,8 @@ def main():
 
     mp.mp.dps = 80
     mp.iv.dps = 80
+
+    run_residual_selection_self_test()
 
     if not args.skip_sha256:
         verify_sha256sums(args.data_dir)

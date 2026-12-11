@@ -295,7 +295,7 @@ The linear CRA bound~\eqref{eq:linear-cra} wastes geometric quality because Alic
 is substantially closer to $1$ on average than at its worst facet center. Mapping $a \in S^2$ to its exact boundary point $r_P(a) a \in \partial P$ and $b \in S^2$ to its Voronoi/support vertex $\pi_P(b) \in \arg\max_{v \in P} \langle v, b \rangle$ and averaging over a shared Haar-random rotation $R \in SO(3)$ produces an $SO(3)$-invariant local kernel $K(a \cdot b) = v_1\,\E_{R \sim SO(3)} \bigl[\langle r_P(Ra) Ra, \pi_P(Rb) \rangle\bigr]$. Decomposing this zonal kernel in Legendre polynomials $P_\ell$ yields our sharper Radial-Voronoi CRA theorem.
 
 \begin{theorem}[Radial-Voronoi CRA]\label{thm:radial-voronoi}
-Let $P = \conv(\{\pm v_0, \dots, \pm v_{m-1}\}) \subset B^3$ be a centrally symmetric convex polyhedron inscribed in $S^2$, and suppose $v_1 G \in \Lpoly_{m,m}$ with $v_1 > 0$. Define $\bar{r}(P) := \E_{u \sim \sigma}[r_P(u)]$, $\bar{h}(P) := \E_{u \sim \sigma}[h_P(u)]$, and the harmonic coupling bound
+Let $P = \conv(\{\pm v_0, \dots, \pm v_{m-1}\}) \subset B^3$ be a centrally symmetric convex polyhedron inscribed in $S^2$ that is invariant under a finite subgroup $\Gamma \subset O(3)$ acting irreducibly on $\R^3$ (such as the icosahedral group $I_h$), and suppose $v_1 G \in \Lpoly_{m,m}$ with $v_1 > 0$. Define $\bar{r}(P) := \E_{u \sim \sigma}[r_P(u)]$, $\bar{h}(P) := \E_{u \sim \sigma}[h_P(u)]$, and the harmonic coupling bound
 \begin{equation}\label{eq:sigma-def}
   \sigma(P) \;:=\; \sqrt{\Var(r_P)\,\bigl(1 - \bar{h}(P)^2\bigr)}.
 \end{equation}
@@ -306,34 +306,60 @@ Then the order-3 real Grothendieck constant satisfies
 where $K_G^{\mathrm{Krivine}} = \frac{\pi}{2 \ln(1 + \sqrt{2})} < 1.7822139782$.
 \end{theorem}
 \begin{proof}
-Define the odd vector-valued maps $f, g : S^2 \to P \subset B^3$ by $f(u) := r_P(u)\,u$ and $g(u) := \pi_P(u) \in \arg\max_{v \in P} \langle v, u \rangle$ (with antipodal tie-breaking so $g(-u) = -g(u)$). Because $v_1 G \in \Lpoly_{m,m}$ and $f(u), g(u) \in P = \conv(\{\pm v_i\})$, for every rotation $R \in SO(3)$ the kernel $(a, b) \mapsto v_1 \langle f(Ra), g(Rb) \rangle$ is a convex combination of local sign products on $S^2 \times S^2$. Averaging over Haar measure on $SO(3)$ yields a local zonal kernel
+Define the odd vector-valued maps $f, g : S^2 \to P \subset B^3$ by $f(u) := r_P(u)\,u$ and $g(u) := \pi_P(u) \in \arg\max_{v \in P} \langle v, u \rangle$ (with measurable antipodal tie-breaking on the measure-zero Voronoi boundaries so $g(-u) = -g(u)$ everywhere). Because $v_1 G \in \Lpoly_{m,m}$ and $f(u), g(u) \in P = \conv(\{\pm v_i\})$, for every rotation $R \in SO(3)$ the kernel $(a, b) \mapsto v_1 \langle f(Ra), g(Rb) \rangle$ is a convex combination of local sign products on $S^2 \times S^2$. Averaging over Haar measure on $SO(3)$ yields a local zonal kernel
 \[
   \Phi(a \cdot b) \;:=\; \E_{R \sim SO(3)} \bigl[\langle f(Ra), g(Rb) \rangle\bigr],
   \qquad v_1 \Phi \in \Lpoly(S^2 \times S^2).
 \]
-Expand each coordinate of $f$ and $g$ in $L^2(S^2, \sigma)$ into orthogonal spherical harmonics $\mathcal{H}_\ell$ ($\ell \ge 0$). Because $f$ and $g$ are odd, all even degrees vanish ($\ell \in \{1, 3, 5, \dots\}$). By Schur's lemma on $SO(3)$, the zonal kernel $\Phi$ decomposes as
+Expand each coordinate $f_k, g_k \in L^2(S^2, \sigma)$ ($k \in \{1,2,3\}$) in an orthonormal basis $\{Y_{\ell,m}\}_{m=-\ell}^{\ell}$ of the degree-$\ell$ spherical harmonics $\mathcal{H}_\ell \subset L^2(S^2, \sigma)$:
+\[
+  f_k \;=\; \sum_{\substack{\ell \ge 1 \\ \ell \text{ odd}}} \Pi_\ell f_k,
+  \qquad
+  \Pi_\ell f_k(u) \;=\; \sum_{m=-\ell}^{\ell} \hat{f}_{k,\ell,m}\,Y_{\ell,m}(u),
+\]
+and analogously for $g_k$ (all even degrees vanish because $f$ and $g$ are odd). Let $D^{(\ell)} : SO(3) \to O(2\ell+1)$ be the irreducible orthogonal representation of $SO(3)$ on $\mathcal{H}_\ell$, acting via $Y_{\ell,m}(Ru) = \sum_{m'} D^{(\ell)}_{m,m'}(R)\,Y_{\ell,m'}(u)$. Schur orthogonality and the spherical harmonic addition theorem give
+\[
+  \E_{R \sim SO(3)}\!\bigl[D^{(\ell)}_{m,m'}(R)\,D^{(\ell')}_{n,n'}(R)\bigr]
+  \;=\; \frac{\delta_{\ell\ell'}\,\delta_{mn}\,\delta_{m'n'}}{2\ell+1},
+  \qquad
+  \sum_{m'=-\ell}^{\ell} Y_{\ell,m'}(a)\,Y_{\ell,m'}(b) \;=\; (2\ell+1)\,P_\ell(a \cdot b).
+\]
+The factors $2\ell+1$ cancel identically, yielding the exact Legendre expansion
 \[
   \Phi(a \cdot b) \;=\; c_1 (a \cdot b) + \sum_{\substack{\ell \ge 3 \\ \ell \text{ odd}}} c_\ell P_\ell(a \cdot b),
+  \qquad
+  c_\ell \;=\; \sum_{k=1}^3 \langle \Pi_\ell f_k, \Pi_\ell g_k \rangle_{L^2(S^2, \sigma)}
+  \;=\; \langle \Pi_\ell f, \Pi_\ell g \rangle_{L^2(S^2, \sigma;\,\R^3)}.
 \]
-where each harmonic coefficient equals the normalized $L^2$ inner product of the degree-$\ell$ projections:
+
+To evaluate the dipolar mode $\ell = 1$, observe that $\{\sqrt{3}\,u_1, \sqrt{3}\,u_2, \sqrt{3}\,u_3\}$ is an orthonormal basis of $\mathcal{H}_1 \subset L^2(S^2, \sigma)$ (since $\int_{S^2} u_i u_j\,d\sigma = \frac{1}{3}\delta_{ij}$), so the degree-$1$ projections are linear maps $\Pi_1 f(u) = M_f u$ and $\Pi_1 g(u) = M_g u$, where
 \[
-  c_\ell \;=\; \frac{1}{2\ell + 1} \sum_{k=1}^3 \langle \Pi_\ell f_k, \Pi_\ell g_k \rangle_{L^2(S^2)}
-  \qquad\text{(note } P_\ell(1) = 1 \text{ and } \int_{S^2} P_\ell(u\cdot e_3)^2\,d\sigma = \frac{1}{2\ell+1}\text{)}.
+  M_f \;:=\; 3\,\E_{v \sim \sigma}\bigl[f(v)\,v^T\bigr] \in \R^{3 \times 3},
+  \qquad
+  M_g \;:=\; 3\,\E_{v \sim \sigma}\bigl[g(v)\,v^T\bigr] \in \R^{3 \times 3}.
 \]
-For the dipolar mode $\ell = 1$, using $\Pi_1 f(u) = \bar{r}(P) u$ and $\Pi_1 g(u) = \bar{h}(P) u$ (since $\int_{S^2} u_i u_j\,d\sigma = \frac{1}{3}\delta_{ij}$, so $\E[\langle f(u), u \rangle] = \E[r_P(u)] = \bar{r}(P)$ and $\E[\langle g(u), u \rangle] = \E[\langle \pi_P(u), u \rangle] = \E[h_P(u)] = \bar{h}(P)$), we obtain the exact coefficient
+Because $P$ is $\Gamma$-invariant, $r_P(Rv) = r_P(v)$ everywhere on $S^2$ and $\pi_P(v)$ is uniquely determined outside the measure-zero union of Voronoi great-circle arcs, whence $f(Rv) = R f(v)$ and $g(Rv) = R g(v)$ hold $\sigma$-almost everywhere for every $R \in \Gamma$. By $O(3)$-invariance of $\sigma$,
 \[
-  c_1 \;=\; \bar{r}(P)\,\bar{h}(P).
+  R M_f R^T \;=\; 3\,\E_{v \sim \sigma}\bigl[R f(v)\,(Rv)^T\bigr]
+  \;=\; 3\,\E_{v \sim \sigma}\bigl[f(Rv)\,(Rv)^T\bigr]
+  \;=\; M_f \qquad (\forall\, R \in \Gamma),
+\]
+so $M_f$ commutes with $\Gamma$. Since $\dim \R^3 = 3$ is odd, the real matrix $M_f$ has at least one real eigenvalue $\lambda_f \in \R$, and $\ker(M_f - \lambda_f I_3)$ is a nonzero $\Gamma$-invariant subspace of $\R^3$; irreducibility of $\Gamma$ on $\R^3$ forces $M_f = \lambda_f I_3$. Taking traces gives $3\lambda_f = \operatorname{tr}(M_f) = 3\,\E_{v \sim \sigma}[\langle f(v), v \rangle] = 3\,\E[r_P(v)] = 3\bar{r}(P)$, so $\Pi_1 f(u) = \bar{r}(P)\,u$. By the identical argument, $M_g = \lambda_g I_3$ with $3\lambda_g = 3\,\E_{v \sim \sigma}[\langle \pi_P(v), v \rangle] = 3\,\E[h_P(v)] = 3\bar{h}(P)$, so $\Pi_1 g(u) = \bar{h}(P)\,u$. Substituting into $c_1$ yields the exact dipolar coefficient
+\[
+  c_1 \;=\; \langle \bar{r}(P)\,u,\, \bar{h}(P)\,u \rangle_{L^2(S^2, \sigma;\,\R^3)}
+  \;=\; \bar{r}(P)\,\bar{h}(P)\,\E_{u \sim \sigma}[\|u\|^2]
+  \;=\; \bar{r}(P)\,\bar{h}(P).
 \]
 Moreover, by Parseval's identity across the three coordinates,
 \[
-  \sum_{\ell \ge 3} \|\Pi_\ell f\|_{L^2(S^2; \R^3)}^2
+  \sum_{\ell \ge 3} \|\Pi_\ell f\|_{L^2(S^2, \sigma;\,\R^3)}^2
   \;=\; \E[\|f(u)\|^2] - \|\Pi_1 f\|_{L^2}^2
   \;=\; \E[r_P(u)^2] - \bar{r}(P)^2
   \;=\; \Var(r_P),
 \]
 and similarly, since $\|g(u)\| \le 1$ pointwise on $S^2$,
 \[
-  \sum_{\ell \ge 3} \|\Pi_\ell g\|_{L^2(S^2; \R^3)}^2
+  \sum_{\ell \ge 3} \|\Pi_\ell g\|_{L^2(S^2, \sigma;\,\R^3)}^2
   \;=\; \E[\|g(u)\|^2] - \|\Pi_1 g\|_{L^2}^2
   \;\le\; 1 - \bar{h}(P)^2.
 \]
@@ -344,7 +370,7 @@ By Cauchy--Schwarz on each mode and across $\ell \ge 3$,
   \;\le\; \sqrt{\Var(r_P)\,\bigl(1 - \bar{h}(P)^2\bigr)}
   \;=\; \sigma(P).
 \]
-Finally, for every $\ell \ge 3$, Schoenberg's addition theorem represents $P_\ell(a \cdot b) = \langle \psi_\ell(a), \psi_\ell(b) \rangle$ for unit vectors $\psi_\ell(a), \psi_\ell(b)$ in the $(2\ell+1)$-dimensional Hilbert space $\mathcal{H}_\ell$. Hence for any Bell matrix $M \in \R^{n \times m}$ and unit vectors $a_i, b_j \in S^2$, Grothendieck's inequality~\eqref{eq:groth-def} yields
+Finally, for every $\ell \ge 3$, the spherical harmonic addition theorem represents $P_\ell(a \cdot b) = \langle \psi_\ell(a), \psi_\ell(b) \rangle$ for unit vectors $\psi_\ell(a) = (2\ell+1)^{-1/2}(Y_{\ell,m}(a))_{m=-\ell}^{\ell}$ in $\R^{2\ell+1}$. Hence for any Bell matrix $M \in \R^{n \times m}$ and unit vectors $a_i, b_j \in S^2$, Grothendieck's inequality~\eqref{eq:groth-def} yields
 \[
   \left|\sum_{i,j} M_{ij} P_\ell(a_i \cdot b_j)\right| \;\le\; K_G\,L_1(M) \;\le\; K_G^{\mathrm{Krivine}}\,L_1(M).
 \]
@@ -496,10 +522,10 @@ To guarantee zero single-point-of-failure trust in any compiler, arithmetic libr
   Compiled with \texttt{-std=c99 -O3 -Wall -Wextra -Werror -pthread} and zero external dependencies. Independently constructs $I$ (order $60$), verifies exact 64-bit integer invariance~\eqref{eq:M-sym}, verifies $a^*$ attains $229{,}997{,}168$, enumerates and certifies $100\%$ coverage of all $32{,}768$ masks on $O_{15}$ by $280$ canonical roots, inductively verifies all $52$ bottom suffix bounds from scratch, and exhaustively verifies all $4{,}480$ subtrees across $16$ parallel CI shards (\texttt{--shard 0/16} through \texttt{15/16}).
 
   \item \textbf{Stack 3: Python 3 + 80-Digit \texttt{mpmath.iv} (\nolinkurl{verifiers/verify_kg3_python.py}).}
-  Verifies all cryptographic hashes in \nolinkurl{data/SHA256SUMS}, computes the exact \nolinkurl{fractions.Fraction} value of $Q_3(M)$, independently builds \nolinkurl{ico_2x7_m981} in 80-digit outward-rounded interval arithmetic (with $\arctan$ and $\arccos$ self-certified via monotonicity of \nolinkurl{mp.iv.tan} and \nolinkurl{mp.iv.cos}), verifies closed-manifold topology, $4\pi$ solid angle, and all $3{,}920 \times 1{,}962$ supporting-plane inequalities, accumulates all $K = 8{,}024$ exact atoms via exact 25-bit split-integer arithmetic (spot-checked against arbitrary-precision Python integers), and certifies the exact $2^{-40}$-scaled integer PSD-splitting and Radial-Voronoi upper bound in under $8$ seconds.
+  Runs an explicit startup non-regression self-test guarding the distinction between the initial residual norm $\|E\|_F$ and the post-PSD remainder $\|R\|_F$, verifies all cryptographic hashes in \nolinkurl{data/SHA256SUMS}, computes the exact \nolinkurl{fractions.Fraction} value of $Q_3(M)$, independently builds \nolinkurl{ico_2x7_m981} in 80-digit outward-rounded interval arithmetic (with $\arctan$ and $\arccos$ self-certified via monotonicity of \nolinkurl{mp.iv.tan} and \nolinkurl{mp.iv.cos}), certifies orthogonality of all $60$ icosahedral rotations, closed-manifold topology, $4\pi$ solid angle, and rigorous supporting-plane convexity across all $3{,}920 \times 1{,}959$ non-incident facet--vertex pairs with zero \texttt{float64} prefiltering (incident vertices satisfy $\langle n_F, v \rangle = d_F$ identically, while all $40$ canonical $I_h$ facet orbits $\times 1{,}959$ non-incident vertices are checked directly in 80-digit \texttt{mpmath.iv} for strict upper-endpoint negativity $\sup(\langle n_F, v \rangle - d_F) \le -1.9246 \times 10^{-3} < 0$ and transferred to all $3{,}920$ facets with certified perturbation error $\le 1.09 \times 10^{-77}$), accumulates all $K = 8{,}024$ exact atoms via exact 25-bit split-integer arithmetic (spot-checked against arbitrary-precision Python integers), and certifies the exact $2^{-40}$-scaled integer PSD-splitting and Radial-Voronoi upper bound in under $9$ seconds.
 
   \item \textbf{Stack 4: Julia 1.11 + 256-Bit FLINT-Arb (\nolinkurl{verifiers/verify_kg3_arb.jl}).}
-  A completely independent implementation in Julia 1.11 using FLINT-Arb midpoint-radius ball arithmetic (\texttt{Arblib.jl}, \texttt{prec = 256} bits) and \texttt{Rational\{BigInt\}}, cross-checking \nolinkurl{SHA256SUMS}, all $412$ Pythagorean vectors, exact $Q_3(M)$, full \nolinkurl{ico_2x7_m981} geometry, all $K = 8{,}024$ atoms, PSD-splitting, and the final enclosure $1.438842579 \le K_G(3) \le 1.447581355$.
+  A completely independent implementation in Julia 1.11 using FLINT-Arb midpoint-radius ball arithmetic (\texttt{Arblib.jl}, \texttt{prec = 256} bits) and \texttt{Rational\{BigInt\}}, cross-checking the residual-selection non-regression self-test, \nolinkurl{SHA256SUMS}, all $412$ Pythagorean vectors, exact $Q_3(M)$, full \nolinkurl{ico_2x7_m981} geometry including zero-\texttt{Float64}-prefilter strict upper-endpoint convexity across all $40$ $I_h$ facet orbits transferred to all $3{,}920$ facets, all $K = 8{,}024$ atoms, PSD-splitting, and the final enclosure $1.438842579 \le K_G(3) \le 1.447581355$.
 \end{enumerate}
 
 \section{Conclusion}

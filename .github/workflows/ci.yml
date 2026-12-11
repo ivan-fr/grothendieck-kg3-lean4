@@ -1,0 +1,160 @@
+name: CI - 4-Stack Certified K_G(3) Verification (Lean 4.36.0 + C99 IBB + Python mpmath.iv + Julia Arblib.jl + Paper)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  lean-verify:
+    name: "Stack 1: Pure-Kernel Lean 4.36.0 + Strict Axiom Audit"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build GrothKG3 (zero Mathlib, zero external deps)
+        working-directory: lean
+        run: |
+          lean --version
+          lake build
+      - name: Hygiene check (zero sorry, admit, native_decide, axiom, unsafe, partial)
+        working-directory: lean
+        run: |
+          python3 -c '
+          import glob, re, sys
+          def strip_lean_comments(s):
+              out, i, n, depth = [], 0, len(s), 0
+              while i < n:
+                  if depth == 0 and s[i:i+2] == "--":
+                      while i < n and s[i] != "\n":
+                          i += 1
+                  elif s[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and s[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  elif depth == 0:
+                      out.append(s[i])
+                      i += 1
+                  else:
+                      if s[i] == "\n":
+                          out.append("\n")
+                      i += 1
+              return "".join(out)
+          files = ["GrothKG3.lean", "CheckAxioms.lean"] + sorted(glob.glob("GrothKG3/*.lean"))
+          pat = re.compile(r"\b(sorry|admit|native_decide|unsafe|partial)\b|^\s*axiom\b", re.M)
+          bad = []
+          for f in files:
+              code = strip_lean_comments(open(f, encoding="utf-8").read())
+              for m in pat.finditer(code):
+                  bad.append((f, m.group(0)))
+          if bad:
+              print("ERROR: forbidden Lean construct found:", bad)
+              sys.exit(1)
+          print(f"Hygiene check passed across {len(files)} files (0 forbidden constructs).")
+          '
+      - name: Strict axiom audit (21 audited theorems)
+        working-directory: lean
+        run: |
+          OUT=$(lake env lean CheckAxioms.lean 2>&1)
+          echo "$OUT"
+          COUNT=$(echo "$OUT" | grep -cE "depends on axioms:|does not depend on any axioms")
+          echo "Audited theorems: $COUNT"
+          if [ "$COUNT" -lt 21 ]; then
+            echo "ERROR: expected 21 audited theorems, got $COUNT"
+            exit 1
+          fi
+          if echo "$OUT" | grep -Eq "sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler"; then
+            echo "ERROR: non-standard axiom detected!"
+            exit 1
+          fi
+          python3 -c '
+          import re, sys
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          txt = sys.stdin.read()
+          for m in re.finditer(r"depends on axioms:\s*\[([^\]]*)\]", txt):
+              axs = {x.strip() for x in m.group(1).split(",") if x.strip()}
+              bad = axs - allowed
+              if bad:
+                  print("FATAL: disallowed axiom(s):", bad)
+                  sys.exit(1)
+          print("AXIOM_AUDIT_PASS: all theorems strictly within [propext, Classical.choice, Quot.sound]")
+          ' <<< "$OUT"
+
+  c99-ibb-verify:
+    name: "Stack 2: C99 Exhaustive IBB L_1(M)=229997168 (Shard ${{ matrix.shard }}/16)"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile standalone C99 verifier (-Wall -Wextra -Werror)
+        run: |
+          gcc -std=c99 -O3 -Wall -Wextra -Werror -pthread verifiers/verify_ibb.c -lm -o verify_ibb
+      - name: Exhaustively verify shard ${{ matrix.shard }}/16
+        run: |
+          ./verify_ibb --matrix data/kg3_lower_91x321_matrix.txt --shard "${{ matrix.shard }}/16" --threads "$(nproc)"
+
+  python-mpmath-verify:
+    name: "Stack 3: Python 80-Digit Outward-Rounded mpmath.iv + SHA-256"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify SHA256SUMS
+        working-directory: data
+        run: sha256sum -c SHA256SUMS
+      - name: Install mpmath and numpy
+        run: pip install mpmath numpy
+      - name: Run standalone read-only Python verifier
+        run: python3 verifiers/verify_kg3_python.py
+
+  julia-arb-verify:
+    name: "Stack 4: Julia 1.11 256-Bit FLINT-Arb (Arblib.jl) Cross-Verifier"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+      - name: Install Arblib.jl and JSON.jl
+        run: |
+          julia -e 'using Pkg; Pkg.add(["Arblib", "JSON"]); Pkg.precompile()'
+      - name: Run standalone read-only FLINT-Arb verifier
+        run: julia verifiers/verify_kg3_arb.jl data
+
+  paper-build:
+    name: "Preprint: Pure 7-bit ASCII Check & Tectonic PDF Build"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pure 7-bit ASCII on LaTeX & verifier sources
+        run: |
+          python3 -c '
+          for p in ["paper/main.tex", "verifiers/verify_ibb.c", "verifiers/verify_kg3_python.py", "verifiers/verify_kg3_arb.jl"]:
+              data = open(p, "rb").read()
+              bad = [i for i, b in enumerate(data) if b >= 128]
+              assert not bad, f"{p}: non-ASCII bytes at {bad[:10]}"
+              print(f"Pure 7-bit ASCII verified: {p} ({len(data)} bytes)")
+          '
+      - name: Install Tectonic and compile paper/main.tex
+        run: |
+          curl --proto "=https" --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
+          ./tectonic -X compile paper/main.tex
+          test -s paper/main.pdf
+          ls -lh paper/main.pdf
+      - name: Upload compiled PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-main-pdf
+          path: paper/main.pdf

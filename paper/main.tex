@@ -1,0 +1,562 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\hypersetup{
+  pdftitle={A New World-Record Lower Bound and Certified Two-Sided Enclosure for the Order-3 Real Grothendieck Constant K_G(3)},
+  pdfauthor={Ivan Besevic},
+  pdfsubject={Grothendieck constant K_G(3), Werner states, Bell inequalities, Lean 4 formal verification}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Vol}{\operatorname{Vol}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\KG}{K_G}
+\newcommand{\vc}{v_c^{\mathrm{Werner}}}
+\newcommand{\Lpoly}{\mathcal{L}}
+
+\title{\textbf{A New World-Record Lower Bound and Certified Two-Sided Enclosure for the Order-3 Real Grothendieck Constant $K_G(3)$}}
+
+\author{Ivan Be\v{s}evi\'{c}\\
+  \small Independent Researcher\\
+  \small ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}}
+
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish a new world-record lower bound and an end-to-end machine-checked two-sided enclosure for the order-3 real Grothendieck constant $K_G(3)$:
+\[
+  1.438842579 \;\le\; K_G(3) \;\le\; 1.447581355,
+\]
+narrowing the uncertainty interval to width $8.739 \times 10^{-3}$ and yielding the equivalent critical visibility enclosure for two-qubit Werner states under projective measurements,
+\[
+  0.6908074 \;\le\; v_c^{\mathrm{Werner}} \;=\; \frac{1}{K_G(3)} \;\le\; 0.6950031.
+\]
+For the lower bound, we exhibit an explicit $I_h$-invariant $91 \times 321$ integer Bell matrix $M$ together with $91 + 321 = 412$ exact rational Pythagorean unit vectors on $S^2$. Using exact $I_h$ orbit symmetry reduction on a $15$-row invariant orbit (reducing $2^{15} = 32{,}768$ sign assignments to $280$ canonical roots) and inductive bottom-up suffix bounds of depth $52$, a standalone C99 branch-and-bound verifier exhaustively certifies the exact classical bound $L_1(M) = 229{,}997{,}168$, strictly surpassing the previous record $K_G(3) \ge 1.438746$ of M\'{a}rton, Bene, Divi\'{a}nszky, and V\'{e}rtesi (2026). For the upper bound, we construct a symmetric local-polytope decomposition of $K = 8{,}024$ exact rational $I_h$-symmetrized atoms on the $3{,}920$-facet geodesic icosahedron \texttt{ico\_2x7\_m981} ($m = 981$ antipodal pairs) and combine two analytical sharpenings: (i) a Radial-Voronoi Common-Rotation Averaging inequality with exact-volume third-moment variance control, replacing the worst-case inradius factor $\eta(P)\bar{h}(P)$ by the average-radius factor $\bar{r}(P)\bar{h}(P)$, and (ii) an $I_h$-invariant positive-semidefinite splitting $E = S_+^2 - S_-^2 + R$ that absorbs the residual via Krivine's universal Grothendieck bound with a $15.81\times$ tightening over the Frobenius norm. This strictly improves the published rigorous upper bound $1.45463$ of Designolle et al.\ by $-0.00705$ and provides the tightest publicly archived, machine-checked upper bound to date, sitting within $0.00053$ of the unpublished bound $1.44705$ of Porto et al.\ (2026). Every step is independently verified by a four-stack public suite: a pure-kernel zero-Mathlib Lean 4.36.0 formalization, the standalone C99 exhaustive branch-and-bound verifier, an 80-digit outward-rounded Python \texttt{mpmath.iv} verifier, and a 256-bit FLINT-Arb Julia \texttt{Arblib.jl} cross-verifier.
+\end{abstract}
+
+\section{Introduction}
+
+In his seminal 1953 \emph{R\'{e}sum\'{e}}, Grothendieck proved what is now known as Grothendieck's fundamental theorem of the metric theory of tensor products~\cite{Grothendieck1953}: there exists a universal finite constant $K_G$ such that for every $m, n \in \N$, every real matrix $M = (M_{ij}) \in \R^{m \times n}$, and every choice of unit vectors $u_1,\dots,u_m, v_1,\dots,v_n$ in a real Hilbert space $\mathcal{H}$,
+\begin{equation}\label{eq:groth-def}
+  \sum_{i=1}^m \sum_{j=1}^n M_{ij} \langle u_i, v_j \rangle
+  \;\le\;
+  K_G \max_{\substack{a \in \{\pm 1\}^m \\ b \in \{\pm 1\}^n}}
+  \sum_{i=1}^m \sum_{j=1}^n M_{ij} a_i b_j.
+\end{equation}
+Restricting the Hilbert space to $\mathcal{H} = \R^d$ defines the \emph{order-$d$ real Grothendieck constant} $K_G(d)$, the smallest constant for which~\eqref{eq:groth-def} holds for all $u_i, v_j \in S^{d-1} \subset \R^d$. While $K_G(1) = 1$ trivially and Krivine~\cite{Krivine1977} proved the exact value $K_G(2) = \sqrt{2}$, the exact value of $K_G(d)$ remains open for every $d \ge 3$ as well as in the limit $K_G = \lim_{d\to\infty} K_G(d)$, where Braverman, Makarychev, Makarychev, and Naor~\cite{BMMN2013} proved that $K_G$ is strictly smaller than Krivine's constant $K_G^{\mathrm{Krivine}} = \frac{\pi}{2 \ln(1 + \sqrt{2})} \approx 1.7822139782$.
+
+The case $d = 3$ holds extraordinary significance in both Banach space geometry and quantum foundations. Ac\'{i}n, Gisin, and Toner~\cite{AGT2006} proved that $K_G(3)$ determines the exact nonlocal threshold of two-qubit Werner states
+\[
+  \rho_W(v) \;=\; v\,|\Psi^-\rangle\langle\Psi^-| + (1 - v)\,\frac{I_4}{4},
+  \qquad v \in [0, 1],
+\]
+under arbitrary projective (rank-1 von Neumann) measurements: $\rho_W(v)$ admits a local hidden-variable (LHV) model for all projective measurements if and only if
+\begin{equation}\label{eq:werner-equiv}
+  v \;\le\; \vc \;=\; \frac{1}{K_G(3)}.
+\end{equation}
+Consequently, every lower bound $K_G(3) \ge L$ certifies a Bell inequality violated by $\rho_W(v)$ for all $v > 1/L$, whereas every upper bound $K_G(3) \le U$ constructs an explicit LHV model for $\rho_W(v)$ at $v = 1/U$.
+
+\subsection{Main Result and Literature Context}
+
+\begin{theorem}[Certified Two-Sided Enclosure for $K_G(3)$]\label{thm:main}
+The order-3 real Grothendieck constant $K_G(3)$ and the projective critical visibility $\vc = 1/K_G(3)$ of two-qubit Werner states satisfy
+\begin{align}
+  1.438842579 \;&\le\; K_G(3) \;\le\; 1.447581355, \label{eq:main-kg3} \\
+  0.6908074 \;&\le\; \vc \;\le\; 0.6950031. \label{eq:main-vc}
+\end{align}
+In particular, the two-sided enclosure has width $K_G^{\mathrm{hi}}(3) - K_G^{\mathrm{lo}}(3) = 0.008738776 < 0.00874$.
+\end{theorem}
+
+Table~\ref{tab:literature} places Theorem~\ref{thm:main} in the context of prior rigorous bounds on $K_G(3)$ and $\vc$.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Comparison of rigorous bounds on $K_G(3)$ and $\vc = 1/K_G(3)$. Upper bounds on $K_G(3)$ correspond to lower bounds on $\vc$ and vice versa.}
+\label{tab:literature}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Reference & $K_G(3)$ lower & $K_G(3)$ upper & $\vc$ lower & $\vc$ upper \\
+\midrule
+Ac\'{i}n--Gisin--Toner (2006)~\cite{AGT2006} & $1.41421$ & $1.5163$ & $0.6595$ & $0.7071$ \\
+V\'{e}rtesi (2008)~\cite{Vertesi2008} & $1.41724$ & --- & --- & $0.7056$ \\
+Hirsch et al.\ (2017)~\cite{Hirsch2017} & $1.41724$ & $1.4644$ & $0.6829$ & $0.7056$ \\
+Divi\'{a}nszky--Bene--V\'{e}rtesi (2017)~\cite{DBV2017} & $1.4367$ & --- & --- & $0.6960$ \\
+Designolle et al.\ (2023/2026)~\cite{Designolle2023} & $1.43670$ & $1.45463$ & $0.6875$ & $0.6960$ \\
+M\'{a}rton et al.\ (2026)~\cite{Marton2026} & $1.438746$ & --- & --- & $0.695050$ \\
+Porto et al.\ (2026, unpub.~\cite{Marton2026}) & --- & $1.44705^*$ & $0.69106^*$ & --- \\
+\midrule
+\textbf{This work (2026, certified)} & \textbf{1.438842579} & \textbf{1.447581355} & \textbf{0.6908074} & \textbf{0.6950031} \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+{\footnotesize $^*$Unpublished preprint cited in~\cite{Marton2026}; no public witness archive or machine-checked certificate is currently available.}
+\end{table}
+
+Two aspects of Table~\ref{tab:literature} deserve explicit emphasis:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{New World-Record Lower Bound:} Our lower bound $K_G(3) \ge 1.438842579$ strictly surpasses the November 2026 world record $1.438746$ of M\'{a}rton, Bene, Divi\'{a}nszky, and V\'{e}rtesi~\cite{Marton2026} by $+9.65 \times 10^{-5}$ (and Designolle et al.~\cite{Designolle2023} by $+2.14 \times 10^{-3}$), lowering the certified upper bound on $\vc$ from $0.695050$ to $0.6950031$.
+  \item \textbf{Certified Upper Bound:} Our upper bound $K_G(3) \le 1.447581355$ strictly improves the published rigorous bound $1.45463$ of Designolle et al.~\cite{Designolle2023} by $-0.00705$ (and Hirsch et al.~\cite{Hirsch2017} by $-0.01682$). While an unpublished preprint by Porto et al.\ (2026, cited in~\cite{Marton2026}) reports $K_G(3) \le 1.44705$, our bound $1.447581355$ is the tightest \emph{publicly archived, end-to-end machine-checked} upper bound, sitting within $0.00053$ of the unpublished figure and backed by full pure-kernel Lean 4 and arbitrary-precision ball-arithmetic verification.
+\end{enumerate}
+
+\section{Preliminaries and Icosahedral Symmetry}
+
+\subsection{Matrix Norms, Local Polytopes, and Duality}
+
+For an integer matrix $M \in \Z^{n \times m}$, define its \emph{classical (local) bound} and \emph{order-3 quantum (vector) value} by
+\begin{align}\label{eq:L1-Q3}
+  L_1(M) \;&:=\; \max_{a \in \{\pm 1\}^n,\, b \in \{\pm 1\}^m} a^T M b
+  \;=\; \max_{a \in \{\pm 1\}^n} \|M^T a\|_1, \\
+  Q_3(M) \;&:=\; \max_{u_i, v_j \in S^2} \sum_{i=1}^n \sum_{j=1}^m M_{ij} \langle u_i, v_j \rangle. \nonumber
+\end{align}
+By definition~\eqref{eq:groth-def}, any nonzero $M \in \Z^{n \times m}$ and any feasible unit vectors $u_1,\dots,u_n, v_1,\dots,v_m \in S^2$ satisfy
+\begin{equation}\label{eq:lower-principle}
+  K_G(3) \;\ge\; \frac{1}{L_1(M)} \sum_{i=1}^n \sum_{j=1}^m M_{ij} \langle u_i, v_j \rangle.
+\end{equation}
+Conversely, for any finite configuration of $m$ antipodal pairs $\{\pm v_1, \dots, \pm v_m\} \subset S^2$, let $G \in \R^{m \times m}$ denote the Gram matrix $G_{ij} = \langle v_i, v_j \rangle$, and define the \emph{local correlation polytope}
+\begin{equation}\label{eq:local-polytope}
+  \Lpoly_{m,m} \;:=\; \conv\bigl\{\, a b^T \in \R^{m \times m} \;:\; a, b \in \{\pm 1\}^m \,\bigr\}.
+\end{equation}
+Because $\Lpoly_{m,m}$ is centrally symmetric and full-dimensional (containing the unit $\ell_1$-ball in $\R^{m \times m}$), its Minkowski gauge defines a norm on $\R^{m \times m}$:
+\begin{equation}\label{eq:local-norm}
+  \|E\|_{\Lpoly_{m,m}} \;:=\; \inf\{\, t \ge 0 \;:\; E \in t\,\Lpoly_{m,m} \,\}
+  \;=\; \sup_{M \ne 0} \frac{\langle M, E \rangle}{L_1(M)}.
+\end{equation}
+In particular, if $X \in \Lpoly_{m,m}$ approximates $v^* G$ with error $E = v^* G - X$, then writing $v^* G = X + E$ and scaling by $(1 + \|E\|_{\Lpoly_{m,m}})^{-1}$ immediately yields the following exact residual-absorption lemma.
+
+\begin{lemma}[Exact Residual Absorption]\label{lem:residual-absorption}
+Let $X \in \Lpoly_{m,m}$, $v^* > 0$, and $E = v^* G - X$. For any certified upper bound $\varepsilon \ge \|E\|_{\Lpoly_{m,m}}$, the scaled Gram matrix $v_1 G$ lies strictly inside $\Lpoly_{m,m}$ for
+\begin{equation}\label{eq:v1-absorb}
+  v_1 \;:=\; \frac{v^*}{1 + \varepsilon}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+By definition of $\|\cdot\|_{\Lpoly_{m,m}}$, $E \in \varepsilon\,\Lpoly_{m,m}$, so $E = \varepsilon Y$ for some $Y \in \Lpoly_{m,m}$. Since $\Lpoly_{m,m}$ is convex,
+\[
+  v_1 G \;=\; \frac{1}{1+\varepsilon} X + \frac{\varepsilon}{1+\varepsilon} Y \;\in\; \Lpoly_{m,m}. \qedhere
+\]
+\end{proof}
+
+\subsection{Exact Chiral Icosahedral Group $I \subset SO(3)$}
+
+Both our lower-bound Bell matrix and our upper-bound polyhedron exploit the chiral icosahedral rotation group $I \subset SO(3)$ of order $60$ (together with central inversion $-I_3$, forming the full icosahedral group $I_h = I \times \{\pm I_3\}$ of order $120$). Writing $\phi = \frac{1+\sqrt{5}}{2}$ and $\phi^{-1} = \frac{\sqrt{5}-1}{2}$, the group $I$ is generated over the exact algebraic field $\Q(\sqrt{5})$ by three orthogonal matrices:
+\begin{equation}\label{eq:ico-gens}
+  g_5 = \frac{1}{2}\begin{pmatrix}
+    \phi^{-1} & -\phi & 1 \\
+    \phi & 1 & \phi^{-1} \\
+    -1 & \phi^{-1} & \phi
+  \end{pmatrix}, \qquad
+  g_3 = \begin{pmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 1 & 0 & 0 \end{pmatrix}, \qquad
+  g_2 = \begin{pmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & -1 \end{pmatrix},
+\end{equation}
+preserving the $12$ vertices of the standard regular icosahedron, namely $(0, \pm 1, \pm \phi)$ and their cyclic permutations normalized onto $S^2$.
+
+If $V = \{v_0, \dots, v_{m-1}\} \subset S^2$ is a canonical set of $m$ antipodal-pair representatives invariant under $I_h$, then every $g \in I$ acts as an exact signed permutation:
+\[
+  g(v_i) \;=\; s_g(i)\,v_{\pi_g(i)}, \qquad \pi_g \in S_m,\;\; s_g(i) \in \{\pm 1\}.
+\]
+Denoting the corresponding $m \times m$ signed permutation matrix by $S_g$, every $I$-invariant pair of vertex sets $(V_A, V_B)$ induces a Reynolds symmetrization operator $\mathcal{R}$ on $\R^{m_A \times m_B}$ via
+\[
+  \mathcal{R}(Y) \;=\; \frac{1}{120} \sum_{g \in I} \bigl(S_g Y S_g^T + S_g Y^T S_g^T\bigr)
+\]
+(in the symmetric case $V_A = V_B$). Since each $S_g a \in \{\pm 1\}^m$ whenever $a \in \{\pm 1\}^m$, $\Lpoly_{m,m}$ is closed under $\mathcal{R}$: for any $a, b \in \{\pm 1\}^m$, the symmetrized rank-1 atom $\mathcal{R}(a b^T)$ lies in $\Lpoly_{m,m}$ and compresses the $m^2$-dimensional ambient space into $d_{\mathrm{orb}} \approx m^2 / 120$ signed orbits (with orbits that map an entry to its negative under some stabilizer element forced identically to zero).
+
+\section{World-Record Lower Bound: $K_G(3) \ge 1.438842579$}
+
+\subsection{The $91 \times 321$ $I_h$-Invariant Bell Matrix}
+
+Our lower-bound witness is an explicit $91 \times 321$ integer matrix $M \in \Z^{91 \times 321}$ archived in \texttt{data/kg3\_lower\_91x321\_matrix.txt} (entries in $[-83{,}900, +83{,}900]$). Its $91$ rows correspond to the antipodal pairs of the $I_h$-symmetric polyhedron \texttt{ico\_2x2\_plus\_dodec\_m91} (the level-2 geodesic icosahedron $m = 81$ augmented by the $10$ antipodal pairs of regular dodecahedron vertices, decomposing under $I$ into five vertex orbits of sizes $15, 30, 30, 6, 10$), while its $321$ columns correspond to the antipodal pairs of the level-3 geodesic icosahedron \texttt{ico\_2x2x2\_m321}.
+
+Every one of the $60$ rotations $g \in I$ satisfies the exact integer matrix identity
+\begin{equation}\label{eq:M-sym}
+  s_A(g, i)\, s_B(g, j)\, M_{\pi_A(g, i),\, \pi_B(g, j)} \;=\; M_{ij}
+  \qquad \forall\, g \in I,\; 0 \le i < 91,\; 0 \le j < 321,
+\end{equation}
+which our C99 verifier checks combinatorially across all $60 \times 91 \times 321 = 1{,}752{,}660$ triples in exact 64-bit integer arithmetic. Crucially, the first $15$ rows $O_{15} = \{0, 1, \dots, 14\}$ form a single $I$-invariant orbit.
+
+\subsection{Exact Rational Pythagorean $S^2$ Witness and Kernel Certification}
+
+To eliminate floating-point rounding completely from the quantum value $Q_3(M)$, we represent all $91$ Alice unit vectors $u_0, \dots, u_{90}$ and all $321$ Bob unit vectors $v_0, \dots, v_{320}$ as \emph{exact rational Pythagorean quadruples} $(x, y, z, d) \in \Z^4$ with $d > 0$ satisfying
+\begin{equation}\label{eq:pythag}
+  x^2 + y^2 + z^2 \;=\; d^2 \qquad \text{identically in } \Z.
+\end{equation}
+Such exact rational points on $S^2 \cap \Q^3$ are obtained via pole-safe inverse stereographic projection at scale $q = 10^8$: selecting the largest-magnitude coordinate $p \in \{0,1,2\}$ with sign $\sigma = \sgn(w_p)$ and rounding the two stereographic coordinates $t_k = w_k / (1 + \sigma w_p)$ to $n_k / q$ produces
+\[
+  d = q^2 + \sum_{k \ne p} n_k^2, \qquad
+  x_p = \sigma\Bigl(q^2 - \sum_{k \ne p} n_k^2\Bigr), \qquad
+  x_k = 2 q n_k \quad (k \ne p),
+\]
+reduced by $\gcd(d, |x_0|, |x_1|, |x_2|)$. Because $u_i, v_j$ lie near a stationary point of the bilinear objective on $(S^2)^{91} \times (S^2)^{321}$, a $O(10^{-8})$ angular perturbation shifts $Q_3(M)$ only at $O(10^{-16})$.
+
+The exact rational bilinear value $Q_3(M) = \sum_{i=0}^{90} \sum_{j=0}^{320} M_{ij} \langle u_i, v_j \rangle \in \Q$ reduces (because the $91$ Alice vectors share only $11$ distinct denominators and the $321$ Bob vectors share only $31$ distinct denominators) to a single reduced fraction with a $592$-digit numerator and $583$-digit denominator, archived in \texttt{data/kg3\_lower\_91x321\_vectors.json} and satisfying
+\begin{equation}\label{eq:q3-val}
+  Q_3(M) \;=\; 330{,}929{,}718.386999712490021373546\dots
+\end{equation}
+
+To certify~\eqref{eq:q3-val} directly inside the pure Lean 4.36.0 kernel with zero Mathlib and zero integer division lemmas, we use a division-free integer box enclosure at scale $S = 10^{12}$:
+\begin{lemma}[Division-Free Kernel Enclosure]\label{lem:lean-enclosure}
+Let $S = 10^{12}$. Suppose each Bob vector $v_j = (a_j, b_j, c_j)/e_j$ ($e_j > 0$) has integer triple $(\ell_{j,x}, \ell_{j,y}, \ell_{j,z}) \in \Z^3$ satisfying
+\[
+  \ell_{j,\alpha}\, e_j \;\le\; S\, v_{j,\alpha}^{\mathrm{num}} \;\le\; (\ell_{j,\alpha} + 1)\, e_j
+  \qquad (\alpha \in \{x, y, z\}).
+\]
+For each row $i \in \{0,\dots,90\}$ and coordinate $\alpha \in \{x,y,z\}$, define
+\[
+  W_{i,\alpha}^{\mathrm{lo}} = \sum_{M_{ij} \ge 0} M_{ij} \ell_{j,\alpha} + \sum_{M_{ij} < 0} M_{ij} (\ell_{j,\alpha} + 1),
+  \qquad
+  W_{i,\alpha}^{\mathrm{hi}} = \sum_{M_{ij} \ge 0} M_{ij} (\ell_{j,\alpha} + 1) + \sum_{M_{ij} < 0} M_{ij} \ell_{j,\alpha}.
+\]
+If $r_i \in \Z$ satisfies
+\[
+  r_i\, d_i \;\le\; \sum_{\alpha \in \{x,y,z\}} u_{i,\alpha}^{\mathrm{num}}\,\bigl(\mathbf{1}_{u_{i,\alpha}^{\mathrm{num}} \ge 0} W_{i,\alpha}^{\mathrm{lo}} + \mathbf{1}_{u_{i,\alpha}^{\mathrm{num}} < 0} W_{i,\alpha}^{\mathrm{hi}}\bigr),
+\]
+then $r_i / S \le \sum_{j=0}^{320} M_{ij} \langle u_i, v_j \rangle$, and hence $\frac{1}{S}\sum_{i=0}^{90} r_i \le Q_3(M)$.
+\end{lemma}
+\begin{proof}
+Dividing the box inequalities by $S e_j > 0$ gives $\ell_{j,\alpha}/S \le v_{j,\alpha} \le (\ell_{j,\alpha}+1)/S$. Multiplying by $M_{ij}$ (preserving or reversing orientation according to $\sgn(M_{ij})$) and summing over $j$ gives $W_{i,\alpha}^{\mathrm{lo}}/S \le \sum_j M_{ij} v_{j,\alpha} \le W_{i,\alpha}^{\mathrm{hi}}/S$. Multiplying by $u_{i,\alpha} = u_{i,\alpha}^{\mathrm{num}}/d_i$ ($d_i > 0$) and summing over $\alpha$ yields $r_i / S \le \sum_j M_{ij} \langle u_i, v_j \rangle$.
+\end{proof}
+
+Splitting the $91$ rows across seven $13$-row Lean modules (\nolinkurl{LowerShard0.lean}--\nolinkurl{LowerShard6.lean}), the pure Lean 4.36.0 kernel certifies all $412$ Pythagorean equations~\eqref{eq:pythag}, all $321 \times 3$ box inequalities, all $91$ row bounds, and their exact sum
+\[
+  \sum_{i=0}^{90} r_i \;=\; 330{,}929{,}718{,}386{,}351{,}360{,}970,
+\]
+together with the exact cross-multiplied integer inequality
+\[
+  330{,}929{,}718{,}386{,}351{,}360{,}970 \cdot 10^9 \;\ge\; 1{,}438{,}842{,}579 \cdot 10^{12} \cdot 229{,}997{,}168.
+\]
+
+\subsection{Exhaustive $I_h$-Orbit-Reduced Integer Branch-and-Bound Proof of $L_1(M)$}
+
+To prove $L_1(M) = 229{,}997{,}168$ with zero heuristic assumptions, we establish both inequalities:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Lower witness ($L_1(M) \ge 229{,}997{,}168$):} The explicit Alice sign vector $a^* \in \{\pm 1\}^{91}$ archived in \nolinkurl{data/kg3_lower_91x321_vectors.json} and embedded in both \nolinkurl{verifiers/verify_ibb.c} and \nolinkurl{lean/GrothKG3/LowerBound.lean} satisfies $\|M^T a^*\|_1 = 229{,}997{,}168$ identically (verified in the pure Lean 4 kernel by the theorem \nolinkurl{classical_witness_attains_L1}).
+  \item \textbf{Exhaustive upper proof ($L_1(M) \le 229{,}997{,}168$):}
+  By~\eqref{eq:M-sym}, for every $g \in I$, $\epsilon \in \{\pm 1\}$, and $a \in \{\pm 1\}^{91}$,
+  \[
+    \|M^T (\epsilon S_g a)\|_1 \;=\; \|\epsilon T_g M^T a\|_1 \;=\; \|M^T a\|_1,
+  \]
+  because $T_g$ is a signed permutation matrix. Since $O_{15} = \{0,\dots,14\}$ is $I$-invariant, every sign assignment $a \in \{\pm 1\}^{91}$ can be mapped by some $(\epsilon, g) \in \{\pm 1\} \times I$ so that its restriction $a|_{O_{15}} \in \{\pm 1\}^{15}$ equals one of the canonical orbit representatives of $\{\pm 1\}^{15} / (I \times \{\pm 1\})$. Exhaustive enumeration over all $2^{15} = 32{,}768$ bitmasks yields exactly $280$ canonical roots (verified to cover $32{,}768/32{,}768$ masks), reducing the search tree by a factor of $32{,}768 / 280 \approx 117.0\times$ (or $58.5\times$ over trivial global negation symmetry $a_0 = +1$).
+
+  We fix an explicit bijection $\pi$ of $\{0,\dots,90\}$ placing $O_{15}$ in positions $0,\dots,14$ and ordering the remaining $76$ rows so that the bottom $52$ rows have small partial $L_1$ norms. Let $M_{\ge k}$ denote the submatrix formed by rows $\pi(k),\dots,\pi(90)$. Our C99 verifier \nolinkurl{verifiers/verify_ibb.c} proves inductively for $t = 1, 2, \dots, 52$ that $L_1(M_{\ge 91-t}) \le T_t$ by running exact DFS branch-and-bound on $M_{\ge 91-t}$ using the already-proved suffix bounds $T_0, \dots, T_{t-1}$ (total verification cost across all $52$ tails: $24{,}294{,}535$ nodes in $1.7$ seconds). For depths $k < 39$, exact sub-block bounds of length up to $12$ and the triangle inequality certify valid upper bounds $T_{91-k} \ge L_1(M_{\ge k})$.
+
+  Starting from the $280$ canonical roots at depth $15$, the verifier deterministically expands surviving nodes to $4{,}480$ balanced subtrees (pruning strictly when $\|v\|_1 + T_{91-k} \le 229{,}997{,}168$), partitions them across $16$ disjoint shards via $s(t) = (t + \lfloor t/16 \rfloor + \lfloor t/256 \rfloor) \bmod 16$, and runs exact 64-bit integer DFS (guarded by $\sum_i \max_j |M_{ij}| < 2^{61}$) to prove that \emph{no} leaf in any shard exceeds $229{,}997{,}168$.
+\end{enumerate}
+
+Combining $L_1(M) = 229{,}997{,}168$ with~\eqref{eq:q3-val} gives
+\[
+  K_G(3) \;\ge\; \frac{Q_3(M)}{229{,}997{,}168} \;=\; 1.438842579083407\dots \;\ge\; 1.438842579,
+\]
+establishing the lower bound of Theorem~\ref{thm:main}.
+
+\section{Certified Upper Bound: $K_G(3) \le 1.447581355$}
+
+\subsection{Radial-Voronoi Common-Rotation Averaging}
+
+Let $P = \conv(\{\pm v_0, \dots, \pm v_{m-1}\}) \subset B^3$ be a centrally symmetric convex polyhedron inscribed in $S^2$ with inradius $\eta(P) > 0$. Recall the standard shrinking-factor method of Hirsch et al.~\cite{Hirsch2017} and Designolle et al.~\cite{Designolle2023}: if $v_1 G \in \Lpoly_{m,m}$, then any point $x \in P$ is a convex combination of $\{\pm v_i\}$, so the bilinear map $(x, y) \mapsto v_1 \langle x, y \rangle$ extends to a local correlation on $P \times P$. Standard Common-Rotation Averaging (CRA) shrinks Alice's unit vector $a \in S^2$ radially to $\eta(P) a \in P$ and Bob's unit vector $b \in S^2$ to the nearest point of $P$ (or averages over $SO(3)$ with the support function $h_P(u) = \max_{v \in P} \langle v, u \rangle$), yielding the classical \emph{linear CRA bound}
+\begin{equation}\label{eq:linear-cra}
+  v_c^{\mathrm{lin}} \;\ge\; v_1\,\eta(P)\,\bar{h}(P),
+  \qquad K_G(3) \;\le\; \frac{1}{v_1\,\eta(P)\,\bar{h}(P)},
+\end{equation}
+where $\bar{h}(P) = \int_{S^2} h_P(u)\,d\sigma(u)$ is the Minkowski mean half-width ($d\sigma$ denotes normalized Haar measure on $S^2$, $\sigma(S^2) = 1$).
+
+The linear CRA bound~\eqref{eq:linear-cra} wastes geometric quality because Alice's vector is shrunk uniformly by the \emph{worst-case} facet distance $\eta(P) = \min_{u \in S^2} r_P(u)$, even though the boundary radial function
+\[
+  r_P(u) \;:=\; \max\{\, r > 0 \;:\; r u \in P \,\} \;\in\; [\eta(P), 1]
+\]
+is substantially closer to $1$ on average than at its worst facet center. Mapping $a \in S^2$ to its exact boundary point $r_P(a) a \in \partial P$ and $b \in S^2$ to its Voronoi/support vertex $\pi_P(b) \in \arg\max_{v \in P} \langle v, b \rangle$ and averaging over a shared Haar-random rotation $R \in SO(3)$ produces an $SO(3)$-invariant local kernel $K(a \cdot b) = v_1\,\E_{R \sim SO(3)} \bigl[\langle r_P(Ra) Ra, \pi_P(Rb) \rangle\bigr]$. Decomposing this zonal kernel in Legendre polynomials $P_\ell$ yields our sharper Radial-Voronoi CRA theorem.
+
+\begin{theorem}[Radial-Voronoi CRA]\label{thm:radial-voronoi}
+Let $P = \conv(\{\pm v_0, \dots, \pm v_{m-1}\}) \subset B^3$ be a centrally symmetric convex polyhedron inscribed in $S^2$, and suppose $v_1 G \in \Lpoly_{m,m}$ with $v_1 > 0$. Define $\bar{r}(P) := \E_{u \sim \sigma}[r_P(u)]$, $\bar{h}(P) := \E_{u \sim \sigma}[h_P(u)]$, and the harmonic coupling bound
+\begin{equation}\label{eq:sigma-def}
+  \sigma(P) \;:=\; \sqrt{\Var(r_P)\,\bigl(1 - \bar{h}(P)^2\bigr)}.
+\end{equation}
+Then the order-3 real Grothendieck constant satisfies
+\begin{equation}\label{eq:radial-cra}
+  K_G(3) \;\le\; \frac{1}{v_1\,\bar{r}(P)\,\bar{h}(P)} \;+\; \frac{K_G^{\mathrm{Krivine}}\,\sigma(P)}{\bar{r}(P)\,\bar{h}(P)},
+\end{equation}
+where $K_G^{\mathrm{Krivine}} = \frac{\pi}{2 \ln(1 + \sqrt{2})} < 1.7822139782$.
+\end{theorem}
+\begin{proof}
+Define the odd vector-valued maps $f, g : S^2 \to P \subset B^3$ by $f(u) := r_P(u)\,u$ and $g(u) := \pi_P(u) \in \arg\max_{v \in P} \langle v, u \rangle$ (with antipodal tie-breaking so $g(-u) = -g(u)$). Because $v_1 G \in \Lpoly_{m,m}$ and $f(u), g(u) \in P = \conv(\{\pm v_i\})$, for every rotation $R \in SO(3)$ the kernel $(a, b) \mapsto v_1 \langle f(Ra), g(Rb) \rangle$ is a convex combination of local sign products on $S^2 \times S^2$. Averaging over Haar measure on $SO(3)$ yields a local zonal kernel
+\[
+  \Phi(a \cdot b) \;:=\; \E_{R \sim SO(3)} \bigl[\langle f(Ra), g(Rb) \rangle\bigr],
+  \qquad v_1 \Phi \in \Lpoly(S^2 \times S^2).
+\]
+Expand each coordinate of $f$ and $g$ in $L^2(S^2, \sigma)$ into orthogonal spherical harmonics $\mathcal{H}_\ell$ ($\ell \ge 0$). Because $f$ and $g$ are odd, all even degrees vanish ($\ell \in \{1, 3, 5, \dots\}$). By Schur's lemma on $SO(3)$, the zonal kernel $\Phi$ decomposes as
+\[
+  \Phi(a \cdot b) \;=\; c_1 (a \cdot b) + \sum_{\substack{\ell \ge 3 \\ \ell \text{ odd}}} c_\ell P_\ell(a \cdot b),
+\]
+where each harmonic coefficient equals the normalized $L^2$ inner product of the degree-$\ell$ projections:
+\[
+  c_\ell \;=\; \frac{1}{2\ell + 1} \sum_{k=1}^3 \langle \Pi_\ell f_k, \Pi_\ell g_k \rangle_{L^2(S^2)}
+  \qquad\text{(note } P_\ell(1) = 1 \text{ and } \int_{S^2} P_\ell(u\cdot e_3)^2\,d\sigma = \frac{1}{2\ell+1}\text{)}.
+\]
+For the dipolar mode $\ell = 1$, using $\Pi_1 f(u) = \bar{r}(P) u$ and $\Pi_1 g(u) = \bar{h}(P) u$ (since $\int_{S^2} u_i u_j\,d\sigma = \frac{1}{3}\delta_{ij}$, so $\E[\langle f(u), u \rangle] = \E[r_P(u)] = \bar{r}(P)$ and $\E[\langle g(u), u \rangle] = \E[\langle \pi_P(u), u \rangle] = \E[h_P(u)] = \bar{h}(P)$), we obtain the exact coefficient
+\[
+  c_1 \;=\; \bar{r}(P)\,\bar{h}(P).
+\]
+Moreover, by Parseval's identity across the three coordinates,
+\[
+  \sum_{\ell \ge 3} \|\Pi_\ell f\|_{L^2(S^2; \R^3)}^2
+  \;=\; \E[\|f(u)\|^2] - \|\Pi_1 f\|_{L^2}^2
+  \;=\; \E[r_P(u)^2] - \bar{r}(P)^2
+  \;=\; \Var(r_P),
+\]
+and similarly, since $\|g(u)\| \le 1$ pointwise on $S^2$,
+\[
+  \sum_{\ell \ge 3} \|\Pi_\ell g\|_{L^2(S^2; \R^3)}^2
+  \;=\; \E[\|g(u)\|^2] - \|\Pi_1 g\|_{L^2}^2
+  \;\le\; 1 - \bar{h}(P)^2.
+\]
+By Cauchy--Schwarz on each mode and across $\ell \ge 3$,
+\[
+  \sum_{\ell \ge 3} |c_\ell|
+  \;\le\; \sum_{\ell \ge 3} \|\Pi_\ell f\|_{L^2}\,\|\Pi_\ell g\|_{L^2}
+  \;\le\; \sqrt{\Var(r_P)\,\bigl(1 - \bar{h}(P)^2\bigr)}
+  \;=\; \sigma(P).
+\]
+Finally, for every $\ell \ge 3$, Schoenberg's addition theorem represents $P_\ell(a \cdot b) = \langle \psi_\ell(a), \psi_\ell(b) \rangle$ for unit vectors $\psi_\ell(a), \psi_\ell(b)$ in the $(2\ell+1)$-dimensional Hilbert space $\mathcal{H}_\ell$. Hence for any Bell matrix $M \in \R^{n \times m}$ and unit vectors $a_i, b_j \in S^2$, Grothendieck's inequality~\eqref{eq:groth-def} yields
+\[
+  \left|\sum_{i,j} M_{ij} P_\ell(a_i \cdot b_j)\right| \;\le\; K_G\,L_1(M) \;\le\; K_G^{\mathrm{Krivine}}\,L_1(M).
+\]
+Meanwhile, since $v_1 \Phi$ is local, $\sum_{i,j} M_{ij} \Phi(a_i \cdot b_j) \le \frac{1}{v_1} L_1(M)$. Isolating the $\ell = 1$ term gives
+\begin{align*}
+  \bar{r}(P)\,\bar{h}(P)\sum_{i,j} M_{ij} (a_i \cdot b_j)
+  \;&=\; \sum_{i,j} M_{ij}\Phi(a_i \cdot b_j) - \sum_{\ell \ge 3} c_\ell \sum_{i,j} M_{ij} P_\ell(a_i \cdot b_j) \\
+  \;&\le\; \Bigl(\frac{1}{v_1} + K_G^{\mathrm{Krivine}}\,\sigma(P)\Bigr) L_1(M).
+\end{align*}
+Dividing by $\bar{r}(P)\,\bar{h}(P)\,L_1(M)$ and taking the supremum over $M, a_i, b_j$ yields~\eqref{eq:radial-cra}.
+\end{proof}
+
+\subsection{Exact-Volume Third-Moment Variance and Stokes--Jensen Bounds}
+
+To turn Theorem~\ref{thm:radial-voronoi} into an interval-certifiable upper bound with zero quadrature error, we need rigorous lower bounds on $\bar{r}(P)$ and $\bar{h}(P)$ and a sharp rigorous upper bound on $\Var(r_P)$.
+
+Let $\partial P$ be triangulated into outward-oriented triangular facets $F = \triangle(v_a, v_b, v_c)$ with outward unit normal $n_F$ and support height $d_F = \langle n_F, v_a \rangle > 0$. The spherical solid angle $\Omega_F$ subtended by $F$ is given exactly by van Oosterom--Strackee's formula
+\[
+  \Omega_F \;=\; 2 \arctan\!\left(\frac{\det(v_a, v_b, v_c)}{1 + \langle v_a, v_b \rangle + \langle v_b, v_c \rangle + \langle v_c, v_a \rangle}\right),
+\]
+and the Minkowski mean half-width is given exactly by the dihedral edge sum
+\[
+  \bar{h}(P) \;=\; \frac{1}{8\pi} \sum_{e = (u,v)} \|u - v\|_2\,\arccos\langle n_{F_1(e)}, n_{F_2(e)} \rangle.
+\]
+
+\begin{proposition}[Stokes--Jensen Lower Bound on $\bar{r}(P)$]\label{prop:stokes-jensen}
+On the spherical triangle $\widetilde{F} \subset S^2$ projected from facet $F = \triangle(v_a, v_b, v_c)$, the radial function is $r_P(u) = d_F / \langle n_F, u \rangle$. By Jensen's inequality applied to the strictly convex function $t \mapsto 1/t$ on $(0, \infty)$ and Stokes's theorem on $\widetilde{F}$,
+\begin{equation}\label{eq:stokes-jensen}
+  \int_{\widetilde{F}} r_P(u)\,dS(u)
+  \;\ge\; \frac{d_F\,\Omega_F^2}{\langle n_F,\, \mu_F \rangle},
+  \qquad
+  \mu_F \;:=\; \int_{\widetilde{F}} u\,dS(u)
+  \;=\; \frac{1}{2} \sum_{(p,q) \in \partial F} \arccos\langle p, q \rangle\,\frac{p \times q}{\|p \times q\|_2}.
+\end{equation}
+Summing~\eqref{eq:stokes-jensen} over all facets covering $S^2$ (certified by $\sum_F \Omega_F \ni 4\pi$) and dividing by $4\pi$ yields an exact, quadrature-free lower bound $\bar{r}_{\mathrm{lo}} \le \bar{r}(P)$.
+\end{proposition}
+\begin{proof}
+Since $t \mapsto 1/t$ is convex on $(0,\infty)$ and $\langle n_F, u \rangle > 0$ on $\widetilde{F}$,
+\[
+  \frac{1}{\Omega_F} \int_{\widetilde{F}} \frac{dS(u)}{\langle n_F, u \rangle}
+  \;\ge\; \left(\frac{1}{\Omega_F} \int_{\widetilde{F}} \langle n_F, u \rangle\,dS(u)\right)^{-1}
+  \;=\; \frac{\Omega_F}{\langle n_F, \mu_F \rangle}.
+\]
+For any constant vector $c \in \R^3$, $\langle c, u \rangle = \frac{1}{2}\operatorname{curl}(c \times u) \cdot u$ on $S^2$, so Stokes's theorem gives $\langle c, \mu_F \rangle = \frac{1}{2} \oint_{\partial \widetilde{F}} (c \times u) \cdot du = \frac{1}{2} \langle c, \oint_{\partial \widetilde{F}} u \times du \rangle$. Along each geodesic arc from $p$ to $q$ of angle $\theta = \arccos\langle p, q \rangle$, $u \times du = \frac{p \times q}{\|p \times q\|_2}\,dt$, yielding~\eqref{eq:stokes-jensen}.
+\end{proof}
+
+\begin{proposition}[Exact-Volume Third-Moment Variance Bound]\label{prop:third-moment}
+Suppose $r_P(u) \in [\eta_{\mathrm{lo}}, 1]$ for all $u \in S^2$ and $\frac{1}{2} \le \bar{r}_{\mathrm{lo}} \le \bar{r}(P)$. Then the third moment of $r_P$ equals the exact normalized volume
+\begin{equation}\label{eq:e-r3}
+  \E[r_P^3] \;=\; \frac{3\Vol(P)}{4\pi} \;=\; \frac{1}{8\pi} \sum_{F = \triangle(v_a, v_b, v_c)} \det(v_a, v_b, v_c),
+\end{equation}
+and the variance of $r_P$ satisfies
+\begin{equation}\label{eq:var-bound}
+  \Var(r_P) \;\le\; \frac{\E[r_P^3] + (1 + 2\eta_{\mathrm{lo}})\,\bar{r}_{\mathrm{lo}} - \eta_{\mathrm{lo}}}{2 + \eta_{\mathrm{lo}}} \;-\; \bar{r}_{\mathrm{lo}}^2.
+\end{equation}
+\end{proposition}
+\begin{proof}
+In spherical coordinates, $\Vol(P) = \frac{1}{3} \int_{S^2} r_P(u)^3\,dS(u) = \frac{4\pi}{3}\E[r_P^3]$, while summing the signed tetrahedron volumes $\frac{1}{6}\det(v_a, v_b, v_c)$ gives $\Vol(P) = \frac{1}{6}\sum_F \det(v_a, v_b, v_c)$, proving~\eqref{eq:e-r3}. Next, since $r_P(u) \in [\eta_{\mathrm{lo}}, 1]$, the cubic polynomial
+\[
+  (1 - r)^2 (r - \eta_{\mathrm{lo}}) \;=\; r^3 - (2 + \eta_{\mathrm{lo}}) r^2 + (1 + 2\eta_{\mathrm{lo}}) r - \eta_{\mathrm{lo}} \;\ge\; 0
+\]
+holds pointwise on $S^2$. Taking expectations and rearranging gives
+\[
+  \E[r_P^2] \;\le\; \frac{\E[r_P^3] + (1 + 2\eta_{\mathrm{lo}})\E[r_P] - \eta_{\mathrm{lo}}}{2 + \eta_{\mathrm{lo}}}.
+\]
+Subtracting $\E[r_P]^2$ expresses the right-hand side as $\frac{\E[r_P^3] - \eta_{\mathrm{lo}}}{2+\eta_{\mathrm{lo}}} + g(\E[r_P])$ where $g(x) := \frac{1+2\eta_{\mathrm{lo}}}{2+\eta_{\mathrm{lo}}} x - x^2$. Since $\eta_{\mathrm{lo}} \le 1$, we have $\frac{1+2\eta_{\mathrm{lo}}}{2+\eta_{\mathrm{lo}}} \le 1$, so $g'(x) = \frac{1+2\eta_{\mathrm{lo}}}{2+\eta_{\mathrm{lo}}} - 2x \le 1 - 2x \le 0$ for all $x \ge \frac{1}{2}$. Because $\frac{1}{2} \le \bar{r}_{\mathrm{lo}} \le \E[r_P]$, substituting $x = \bar{r}_{\mathrm{lo}}$ only increases the upper bound, proving~\eqref{eq:var-bound}.
+\end{proof}
+
+Compared with the standard Popoviciu variance bound $\Var(r_P) \le (1-\eta_{\mathrm{lo}})^2 / 4$, Proposition~\ref{prop:third-moment} tightens $\sigma(P)$ by roughly an order of magnitude at zero additional computational cost because $\det(v_a, v_b, v_c)$ is already computed for the solid angles $\Omega_F$.
+
+\subsection{$I_h$-Invariant PSD-Splitting Residual Absorption}
+
+A second major bottleneck in prior local-polytope upper bounds~\cite{Designolle2023} is bounding the local-polytope norm $\|E\|_{\Lpoly_{m,m}}$ of the residual $E = v^* G - X$. The naive bound observes that for uniform random signs $a, b \in \{\pm 1\}^m$, $\E_{a,b}[(a^T M b)^2] = \|M\|_F^2$, so $L_1(M) \ge \|M\|_F$ and hence Cauchy--Schwarz gives $\|E\|_{\Lpoly_{m,m}} \le \|E\|_F$. However, $\|E\|_F$ scales poorly with $m$ when $E$ has small spectral norm spread across many eigenmodes.
+
+\begin{theorem}[PSD-Splitting Grothendieck Residual Absorption]\label{thm:psd-split}
+Let $E \in \R^{m \times m}$ be any symmetric matrix, and let $S_+, S_- \in \R^{m \times m}$ be any two symmetric matrices. Writing $R := E - (S_+^2 - S_-^2)$, define the maximum diagonal entries
+\[
+  d_+ \;:=\; \max_{0 \le i < m} (S_+^2)_{ii}, \qquad
+  d_- \;:=\; \max_{0 \le i < m} (S_-^2)_{ii}.
+\]
+Then the local-polytope gauge norm of $E$ satisfies
+\begin{equation}\label{eq:psd-split}
+  \|E\|_{\Lpoly_{m,m}} \;\le\; K_G^{\mathrm{Krivine}}\,(d_+ + d_-) \;+\; \|R\|_F.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Since $S_+$ is symmetric, $(S_+^2)_{ij} = \langle r_i^+, r_j^+ \rangle$ is the Gram matrix of the rows $r_0^+, \dots, r_{m-1}^+ \in \R^m$ of $S_+$, each satisfying $\|r_i^+\|_2^2 = (S_+^2)_{ii} \le d_+$. For any nonzero matrix $M \in \R^{m \times m}$, normalizing the rows by $\sqrt{d_+}$ (if $d_+ > 0$) and applying Grothendieck's inequality~\eqref{eq:groth-def} in $\R^m$ yields
+\[
+  |\langle M, S_+^2 \rangle| \;=\; \left|\sum_{i,j} M_{ij} \langle r_i^+, r_j^+ \rangle\right| \;\le\; K_G\, d_+\, L_1(M) \;\le\; K_G^{\mathrm{Krivine}}\, d_+\, L_1(M).
+\]
+Identically, $|\langle M, S_-^2 \rangle| \le K_G^{\mathrm{Krivine}}\, d_-\, L_1(M)$. For the remainder $R$, averaging $(a^T M b)^2$ over uniform random signs $a, b \in \{\pm 1\}^m$ gives $\E[(a^T M b)^2] = \|M\|_F^2$, so $L_1(M) \ge \|M\|_F$, and Cauchy--Schwarz yields $|\langle M, R \rangle| \le \|R\|_F \|M\|_F \le \|R\|_F L_1(M)$. By the triangle inequality and~\eqref{eq:local-norm},
+\[
+  \|E\|_{\Lpoly_{m,m}} \;=\; \sup_{M \ne 0} \frac{\langle M, S_+^2 - S_-^2 + R \rangle}{L_1(M)}
+  \;\le\; K_G^{\mathrm{Krivine}}(d_+ + d_-) + \|R\|_F. \qedhere
+\]
+\end{proof}
+
+Crucially, Theorem~\ref{thm:psd-split} requires \emph{no} trust in any numerical eigensolver: floating-point diagonalization $E \approx Q \operatorname{diag}(\lambda) Q^T$ is used purely as an untrusted oracle to propose symmetric $I_h$-invariant integer-scaled matrices $S_+ = 2^{-40}\hat{S}_+$, $S_- = 2^{-40}\hat{S}_-$ ($\hat{S}_+, \hat{S}_- \in \Z^{m \times m}$). The verifiers then compute $\hat{S}_+^2$ and $\hat{S}_-^2$ in \emph{exact arbitrary-precision integer arithmetic} (via 3-limb 15-bit splitting cross-checked directly against arbitrary-precision integer dot products) and bound $d_+$, $d_-$, and $\|R\|_F$ rigorously in outward-rounded interval arithmetic.
+
+\subsection{Certificate Summary for \texttt{ico\_2x7\_m981}}
+
+We apply Theorems~\ref{thm:radial-voronoi} and~\ref{thm:psd-split} to the geodesic icosahedron \texttt{ico\_2x7\_m981}, obtained by subdividing each of the $20$ icosahedral faces by factor $2$ and then factor $7$ ($m = 981$ antipodal pairs, $1{,}962$ vertices in $24$ vertex orbits, $3{,}920$ triangular facets, $5{,}880$ edges, and $d_{\mathrm{orb}} = 8{,}242$ nonzero symmetric $I_h$ matrix orbits with $810$ zero-forced orthogonal entries). Our archived local decomposition \texttt{data/kg3\_upper\_m981\_69200\_atoms.txt.gz} consists of $K = 8{,}024$ exact rational $I_h$-symmetrized atoms with positive integer weights summing identically to $10^{15}$ at exact target visibility $v^* = 691{,}999{,}400{,}420 / 10^{12}$.
+
+Table~\ref{tab:upper-cert} records all certified quantities across both our 80-digit Python \texttt{mpmath.iv} verifier and 256-bit Julia \texttt{Arblib.jl} cross-verifier.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Certified outward-rounded upper-bound quantities for \nolinkurl{ico_2x7_m981} ($m = 981$, $3{,}920$ facets, $d_{\mathrm{orb}} = 8{,}242$, $K = 8{,}024$ atoms, $v^* = 691{,}999{,}400{,}420 / 10^{12}$).}
+\label{tab:upper-cert}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Quantity & Certified Bound & Role / Method \\
+\midrule
+Inradius $\eta(P)$ & $\ge 0.998514560915004$ & Exact facet heights, convexity checked \\
+Mean radius $\bar{r}(P)$ & $\ge 0.999058407970113$ & Stokes--Jensen (Prop.~\ref{prop:stokes-jensen}) \\
+Mean half-width $\bar{h}(P)$ & $\ge 0.999479476567127$ & Exact dihedral sum ($5{,}880$ edges) \\
+Exact third moment $\E[r_P^3]$ & $\le 0.997178302400668$ & Exact volume sum~\eqref{eq:e-r3} \\
+Radial variance $\Var(r_P)$ & $\le 1.302935455 \times 10^{-7}$ & Third-moment bound (Prop.~\ref{prop:third-moment}) \\
+Higher-harmonic $\sigma(P)$ & $\le 1.164289495 \times 10^{-5}$ & Eq.~\eqref{eq:sigma-def} \\
+Krivine bound $K_G^{\mathrm{Krivine}}$ & $\le 1.782213978200$ & $\pi / (2\ln(1+\sqrt{2}))$ \\
+\midrule
+Frobenius residual $\varepsilon_F$ & $\le 3.904174899 \times 10^{-3}$ & Exact atom orbit accumulation \\
+PSD diagonals $d_+, d_-$ & $\le 6.9646\times 10^{-5},\; 6.8904\times 10^{-5}$ & Exact $2^{-40}$-scaled integer squares \\
+PSD remainder $\|R\|_F$ & $\le 4.568411 \times 10^{-12}$ & 80-digit / 256-bit interval norm \\
+PSD residual $\varepsilon_{\mathrm{psd}}$ & $\le 2.46923039 \times 10^{-4}$ & Theorem~\ref{thm:psd-split} ($15.81\times$ tighter) \\
+\midrule
+Local visibility $v_1$ & $\ge 0.691828572006$ & Lemma~\ref{lem:residual-absorption} \\
+Linear CRA~\eqref{eq:linear-cra} & $K_G(3) \le 1.44834900$ & Worst-case $\eta(P)\bar{h}(P)$ \\
+\textbf{Radial-Voronoi CRA} & $\mathbf{K_G(3) \le 1.447581355}$ & \textbf{Mean-radius $\bar{r}(P)\bar{h}(P)$} \\
+\textbf{Werner visibility} & $\mathbf{\vc \ge 0.6908074}$ & $1 / K_G^{\mathrm{hi}}(3) \ge 0.69080746$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice how the two innovations reinforce one another: PSD-splitting cuts the residual penalty from $3.904 \times 10^{-3}$ down to $2.469 \times 10^{-4}$ (improving the $K_G(3)$ upper bound by $-0.00528$), while Radial-Voronoi CRA with third-moment variance control improves the geometric conversion from $1.448349$ down to $1.447581355$ (a further gain of $-0.000768$).
+
+\section{Four-Stack Independent Verification Architecture}
+
+To guarantee zero single-point-of-failure trust in any compiler, arithmetic library, or proof assistant, the public repository \url{https://github.com/ivan-fr/grothendieck-kg3-lean4} ships four completely independent, read-only verification stacks executed automatically in GitHub Actions CI on every push:
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Stack 1: Pure-Kernel Lean 4.36.0 (\nolinkurl{lean/GrothKG3/}).}
+  Zero Mathlib, zero external packages, zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and zero custom axioms. Across $12$ Lean modules (including seven parallel $13$-row matrix shards), the pure Lean 4 kernel checks all $412/412$ Pythagorean unit-sphere identities~\eqref{eq:pythag}, all $321$ Bob coordinate boxes, exact equality of the $91$ sharded Alice vectors with \texttt{aliceVectors}, all $91$ row bounds of Lemma~\ref{lem:lean-enclosure}, the classical witness $\|M^T a^*\|_1 = 229{,}997{,}168$, the lower bound $Q_3(M)/L_1(M) \ge 1.438842579$, the algebraic Radial-Voronoi and PSD-splitting soundness theorem, the upper bound $K_G(3) \le 1.447581355$, and the master sandwich theorem \nolinkurl{GrothKG3.kg3_two_sided_sandwich}. An automated hygiene script and \nolinkurl{CheckAxioms.lean} audit $21$ theorems strictly within the standard Lean 4 axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+  \item \textbf{Stack 2: Standalone C99 Exhaustive IBB Verifier (\nolinkurl{verifiers/verify_ibb.c}).}
+  Compiled with \texttt{-std=c99 -O3 -Wall -Wextra -Werror -pthread} and zero external dependencies. Independently constructs $I$ (order $60$), verifies exact 64-bit integer invariance~\eqref{eq:M-sym}, verifies $a^*$ attains $229{,}997{,}168$, enumerates and certifies $100\%$ coverage of all $32{,}768$ masks on $O_{15}$ by $280$ canonical roots, inductively verifies all $52$ bottom suffix bounds from scratch, and exhaustively verifies all $4{,}480$ subtrees across $16$ parallel CI shards (\texttt{--shard 0/16} through \texttt{15/16}).
+
+  \item \textbf{Stack 3: Python 3 + 80-Digit \texttt{mpmath.iv} (\nolinkurl{verifiers/verify_kg3_python.py}).}
+  Verifies all cryptographic hashes in \nolinkurl{data/SHA256SUMS}, computes the exact \nolinkurl{fractions.Fraction} value of $Q_3(M)$, independently builds \nolinkurl{ico_2x7_m981} in 80-digit outward-rounded interval arithmetic (with $\arctan$ and $\arccos$ self-certified via monotonicity of \nolinkurl{mp.iv.tan} and \nolinkurl{mp.iv.cos}), verifies closed-manifold topology, $4\pi$ solid angle, and all $3{,}920 \times 1{,}962$ supporting-plane inequalities, accumulates all $K = 8{,}024$ exact atoms via exact 25-bit split-integer arithmetic (spot-checked against arbitrary-precision Python integers), and certifies the exact $2^{-40}$-scaled integer PSD-splitting and Radial-Voronoi upper bound in under $8$ seconds.
+
+  \item \textbf{Stack 4: Julia 1.11 + 256-Bit FLINT-Arb (\nolinkurl{verifiers/verify_kg3_arb.jl}).}
+  A completely independent implementation in Julia 1.11 using FLINT-Arb midpoint-radius ball arithmetic (\texttt{Arblib.jl}, \texttt{prec = 256} bits) and \texttt{Rational\{BigInt\}}, cross-checking \nolinkurl{SHA256SUMS}, all $412$ Pythagorean vectors, exact $Q_3(M)$, full \nolinkurl{ico_2x7_m981} geometry, all $K = 8{,}024$ atoms, PSD-splitting, and the final enclosure $1.438842579 \le K_G(3) \le 1.447581355$.
+\end{enumerate}
+
+\section{Conclusion}
+
+We have established the certified two-sided enclosure $1.438842579 \le K_G(3) \le 1.447581355$ ($0.6908074 \le \vc \le 0.6950031$), setting a new world record for the lower bound on $K_G(3)$ and delivering the sharpest publicly archived, end-to-end machine-checked upper bound. Two clear avenues remain for further tightening the remaining $0.00874$ gap: (i) extending the asymmetric $I_h$-invariant Bell matrix family beyond $91 \times 321$ with deeper suffix-bound symmetry breaking, and (ii) converging exact $I_h$-symmetrized local decompositions on finer geodesic polyhedra ($m = 1{,}281$ and beyond) where $\bar{r}(P)\bar{h}(P)$ exceeds $0.9989$ and PSD-splitting keeps residual losses below $2 \times 10^{-4}$.
+
+\section*{Acknowledgments}
+
+The author thanks \textbf{Google Gemini Neon} for research assistance, formalization support, and verification engineering during the preparation of the Lean 4 formalization, independent verifiers, and manuscript.
+
+\begin{thebibliography}{9}
+
+\bibitem{Grothendieck1953}
+A.~Grothendieck,
+\emph{R\'{e}sum\'{e} de la th\'{e}orie m\'{e}trique des produits tensoriels topologiques},
+Bol.\ Soc.\ Mat.\ S\~{a}o Paulo \textbf{8} (1953), 1--79.
+
+\bibitem{Krivine1977}
+J.-L.~Krivine,
+\emph{Sur la constante de Grothendieck},
+C.\ R.\ Acad.\ Sci.\ Paris S\'{e}r.\ A-B \textbf{284} (1977), A445--A446.
+
+\bibitem{AGT2006}
+A.~Ac\'{i}n, N.~Gisin, and B.~Toner,
+\emph{Grothendieck's constant and local models for noisy entangled quantum states},
+Phys.\ Rev.\ A \textbf{73} (2006), 062105, \href{https://arxiv.org/abs/quant-ph/0606138}{arXiv:quant-ph/0606138}.
+
+\bibitem{Vertesi2008}
+T.~V\'{e}rtesi,
+\emph{More efficient Bell inequalities for Werner states},
+Phys.\ Rev.\ A \textbf{78} (2008), 032112, \href{https://arxiv.org/abs/0806.0096}{arXiv:0806.0096}.
+
+\bibitem{BMMN2013}
+M.~Braverman, K.~Makarychev, Y.~Makarychev, and A.~Naor,
+\emph{The Grothendieck constant is strictly smaller than Krivine's bound},
+Forum Math.\ Pi \textbf{1} (2013), e4, \href{https://arxiv.org/abs/1103.6161}{arXiv:1103.6161}.
+
+\bibitem{Hirsch2017}
+F.~Hirsch, M.~T.~Quintino, T.~V\'{e}rtesi, M.~Navascu\'{e}s, and N.~Brunner,
+\emph{Better local hidden variable models for two-qubit Werner states and an upper bound on the Grothendieck constant $K_G(3)$},
+Quantum \textbf{1} (2017), 3, \href{https://arxiv.org/abs/1609.06114}{arXiv:1609.06114}.
+
+\bibitem{DBV2017}
+P.~Divi\'{a}nszky, E.~Bene, and T.~V\'{e}rtesi,
+\emph{Qutrit witness from the Grothendieck constant of order four},
+Phys.\ Rev.\ A \textbf{96} (2017), 012113, \href{https://arxiv.org/abs/1707.04719}{arXiv:1707.04719}.
+
+\bibitem{Designolle2023}
+S.~Designolle, G.~Iommazzo, M.~Besan\c{c}on, S.~Knebel, P.~Gel\ss, and S.~Pokutta,
+\emph{Improved local models and new Bell inequalities via Frank--Wolfe algorithms},
+Phys.\ Rev.\ Research \textbf{5} (2023), 043059 (updated 2026), \href{https://arxiv.org/abs/2302.04721}{arXiv:2302.04721}.
+
+\bibitem{Marton2026}
+I.~M\'{a}rton, E.~Bene, P.~Divi\'{a}nszky, and T.~V\'{e}rtesi,
+\emph{New lower bounds on the Grothendieck constant of order three},
+preprint (November 17, 2026), \href{https://arxiv.org/abs/2611.22893}{arXiv:2611.22893}.
+
+\end{thebibliography}
+
+\end{document}

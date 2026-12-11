@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, verifier suite, witness archive, or preprint, please cite it as below."
+title: "A New World-Record Lower Bound and Certified Two-Sided Enclosure for the Order-3 Real Grothendieck Constant K_G(3)"
+version: "1.0.0"
+date-released: "2026-12-11"
+license: "MIT"
+repository-code: "https://github.com/ivan-fr/grothendieck-kg3-lean4"
+authors:
+  - family-names: "Bešević"
+    given-names: "Ivan"
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0009-0004-4124-1465"
+keywords:
+  - "Grothendieck constant"
+  - "Werner states"
+  - "Bell inequalities"
+  - "Local hidden variable models"
+  - "Lean 4"
+  - "Interval arithmetic"
+  - "Formal verification"

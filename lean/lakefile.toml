@@ -1,0 +1,9 @@
+name = "GrothKG3"
+version = "0.1.0"
+defaultTargets = ["GrothKG3", "CheckAxioms"]
+
+[[lean_lib]]
+name = "GrothKG3"
+
+[[lean_lib]]
+name = "CheckAxioms"
